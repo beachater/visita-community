@@ -9,6 +9,8 @@ export interface ScanPreviewHandle {
   focus(): void;
   /** Where a pointer (client coordinates) meets the floor. */
   toFloor(clientX: number, clientY: number): Point2 | null;
+  /** Start moving the camera from a pointer that went down on the overlay (middle or right button). */
+  startCamera(event: PointerEvent): void;
 }
 
 export type PreviewMode = "walk" | "top";
@@ -40,6 +42,7 @@ const sameView = (a: CameraView | null, b: CameraView) => !!a && a.width === b.w
 export const ScanPreview = forwardRef<ScanPreviewHandle, Props>(function ScanPreview({ src, rotation, scene, testBoundary, onPose, onReady, mode = "walk", floorY = 0, sliceHeight = 2.2, overlay, onFloorPointer, onFloorClick }, ref) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const state = useRef<{ pose: ScanPose; setPose: (pose: ScanPose) => void } | null>(null);
+  const cameraStart = useRef<(event: PointerEvent) => void>(() => {});
   const options = useRef({ rotation, scene, testBoundary, onPose, onReady, mode, floorY, sliceHeight, onFloorPointer, onFloorClick });
   options.current = { rotation, scene, testBoundary, onPose, onReady, mode, floorY, sliceHeight, onFloorPointer, onFloorClick };
   const viewRef = useRef<CameraView | null>(null);
@@ -59,6 +62,7 @@ export const ScanPreview = forwardRef<ScanPreviewHandle, Props>(function ScanPre
     goTo: (pose) => state.current?.setPose(pose),
     focus: () => canvasRef.current?.focus(),
     toFloor,
+    startCamera: (event) => cameraStart.current(event),
   }), []);
 
   useEffect(() => {
@@ -147,25 +151,68 @@ export const ScanPreview = forwardRef<ScanPreviewHandle, Props>(function ScanPre
       observer.observe(canvas);
 
       const keys = new Set<string>();
-      let gesture: "look" | "tool" | null = null;
+      const heading = new pc.Quat();
+      const forwardDirection = new pc.Vec3();
+      const rightDirection = new pc.Vec3();
+      // Left drag: the active tool, else look (3D) / pan (top-down). Middle drag:
+      // always grab the camera and slide it. Right drag: always look (3D) / pan.
+      let gesture: "look" | "pan" | "tool" | null = null;
+      let fromButton = 0;
       let startX = 0, startY = 0, lastX = 0, lastY = 0, moved = false;
       const floorAt = (e: PointerEvent) => { const v = viewRef.current; if (!v) return null; const r = canvas.getBoundingClientRect(); return screenToFloor(v, e.clientX - r.left, e.clientY - r.top); };
-      const down = (e: PointerEvent) => {
-        if (e.button !== 0 && e.pointerType === "mouse") return;
-        startX = lastX = e.clientX; startY = lastY = e.clientY; moved = false;
-        canvas.setPointerCapture(e.pointerId); canvas.focus();
-        gesture = options.current.onFloorPointer?.("down", floorAt(e), e) ? "tool" : "look";
+      const begin = (e: PointerEvent) => {
+        startX = lastX = e.clientX; startY = lastY = e.clientY; moved = false; fromButton = e.button;
+        try { canvas.setPointerCapture(e.pointerId); } catch { /* the pointer may already be released */ }
+        canvas.focus();
       };
+      const down = (e: PointerEvent) => {
+        if (e.pointerType === "mouse" && e.button !== 0) {
+          if (e.button !== 1 && e.button !== 2) return;
+          e.preventDefault();
+          begin(e);
+          gesture = e.button === 1 || options.current.mode === "top" ? "pan" : "look";
+          return;
+        }
+        begin(e);
+        gesture = options.current.onFloorPointer?.("down", floorAt(e), e) ? "tool" : options.current.mode === "top" ? "pan" : "look";
+      };
+      cameraStart.current = (e: PointerEvent) => {
+        if (e.button !== 1 && e.button !== 2) return;
+        e.preventDefault();
+        begin(e);
+        gesture = e.button === 1 || options.current.mode === "top" ? "pan" : "look";
+      };
+      const noMenu = (e: Event) => e.preventDefault();
+      // Stop the browser's middle-click autoscroll.
+      const noAutoscroll = (e: MouseEvent) => { if (e.button === 1) e.preventDefault(); };
       const move = (e: PointerEvent) => {
         if (!gesture) { options.current.onFloorPointer?.("hover", floorAt(e), e); return; }
         if (Math.hypot(e.clientX - startX, e.clientY - startY) > 4) moved = true;
         if (gesture === "tool") { options.current.onFloorPointer?.("move", floorAt(e), e); lastX = e.clientX; lastY = e.clientY; return; }
         const dx = e.clientX - lastX, dy = e.clientY - lastY;
+        const r = canvas.getBoundingClientRect();
+        const v = viewRef.current;
+        const before = v && screenToFloor(v, lastX - r.left, lastY - r.top);
+        const after = v && screenToFloor(v, e.clientX - r.left, e.clientY - r.top);
         lastX = e.clientX; lastY = e.clientY;
         if (options.current.mode === "top") {
           const k = top.half / (canvas.clientHeight / 2);
           top.center = [top.center[0] - dx * k, top.center[1] - dy * k];
           applyCamera();
+          return;
+        }
+        if (gesture === "pan") {
+          // Grab the floor under the cursor and drag it, keeping eye height.
+          if (before && after && Math.hypot(after[0] - before[0], after[1] - before[1]) < 2) {
+            pose.position = [pose.position[0] + before[0] - after[0], pose.position[1], pose.position[2] + before[1] - after[1]];
+          } else {
+            heading.setFromEulerAngles(0, pose.rotation[1], 0);
+            heading.transformVector(pc.Vec3.FORWARD, forwardDirection);
+            heading.transformVector(pc.Vec3.RIGHT, rightDirection);
+            const k = 0.01;
+            pose.position = [pose.position[0] - rightDirection.x * dx * k + forwardDirection.x * dy * k, pose.position[1], pose.position[2] - rightDirection.z * dx * k + forwardDirection.z * dy * k];
+          }
+          setPose(pose);
           return;
         }
         pose.rotation[0] = Math.max(-89, Math.min(89, pose.rotation[0] - dy * 0.16));
@@ -176,7 +223,7 @@ export const ScanPreview = forwardRef<ScanPreviewHandle, Props>(function ScanPre
         const was = gesture;
         gesture = null;
         if (was === "tool") { options.current.onFloorPointer?.("up", floorAt(e), e); return; }
-        if (was === "look" && !moved) { const at = floorAt(e); if (at) options.current.onFloorClick?.(at, e); }
+        if ((was === "look" || was === "pan") && !moved && fromButton === 0) { const at = floorAt(e); if (at) options.current.onFloorClick?.(at, e); }
       };
       const cancel = () => { gesture = null; };
       const wheel = (e: WheelEvent) => {
@@ -198,6 +245,8 @@ export const ScanPreview = forwardRef<ScanPreviewHandle, Props>(function ScanPre
       const keyup = (e: KeyboardEvent) => keys.delete(e.key.toLowerCase());
       const blur = () => keys.clear();
       canvas.addEventListener("pointerdown", down);
+      canvas.addEventListener("contextmenu", noMenu);
+      canvas.addEventListener("mousedown", noAutoscroll);
       canvas.addEventListener("pointermove", move);
       canvas.addEventListener("pointerup", up);
       canvas.addEventListener("pointercancel", cancel);
@@ -209,15 +258,13 @@ export const ScanPreview = forwardRef<ScanPreviewHandle, Props>(function ScanPre
         canvas.removeEventListener("pointerdown", down); canvas.removeEventListener("pointermove", move);
         canvas.removeEventListener("pointerup", up); canvas.removeEventListener("pointercancel", cancel);
         canvas.removeEventListener("wheel", wheel);
+        canvas.removeEventListener("contextmenu", noMenu); canvas.removeEventListener("mousedown", noAutoscroll);
         window.removeEventListener("keydown", keydown); window.removeEventListener("keyup", keyup); window.removeEventListener("blur", blur);
       };
 
       let lastReport = 0;
       let walking: WalkState = { floor: 0, stairs: null };
       let lastFloor = options.current.floorY, lastSlice = options.current.sliceHeight;
-      const heading = new pc.Quat();
-      const forwardDirection = new pc.Vec3();
-      const rightDirection = new pc.Vec3();
       instance.on("update", (dt: number) => {
         if (disposed) return;
         const { mode: current, floorY: floor, sliceHeight: slice } = options.current;
@@ -280,7 +327,8 @@ export const ScanPreview = forwardRef<ScanPreviewHandle, Props>(function ScanPre
 
   return <div className="relative h-[min(62vh,48rem)] min-h-80 overflow-hidden rounded-card bg-[#042c53] xl:h-full">
     <canvas ref={canvasRef} tabIndex={0} aria-label={mode === "top" ? "Top-down plan of the scan. Drag to pan, scroll to zoom, W A S D to move the view." : "Scan setup preview. Click and drag to look; W A S D move; Q and E change height."} className="h-full w-full touch-none outline-none focus-visible:ring-2 focus-visible:ring-primary" />
-    {ready && view && overlay && <div className="pointer-events-none absolute inset-0">{overlay(view)}</div>}
+    {ready && view && overlay && <div className="pointer-events-none absolute inset-0" onContextMenu={(e) => e.preventDefault()}
+      onPointerDownCapture={(e) => { if (e.pointerType === "mouse" && (e.button === 1 || e.button === 2)) { e.stopPropagation(); cameraStart.current(e.nativeEvent); } }}>{overlay(view)}</div>}
     {!ready && !error && <p className="pointer-events-none absolute inset-0 grid place-items-center text-sm text-white">Loading scan…</p>}
     {error && <p role="alert" className="absolute inset-0 grid place-items-center p-6 text-center text-sm text-white">{error}</p>}
   </div>;
