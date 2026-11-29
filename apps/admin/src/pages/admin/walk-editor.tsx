@@ -16,10 +16,41 @@ type Drag =
   | { kind: "move"; id: string; from: Point2; original: ScanObstacle; moved: boolean }
   | { kind: "corner"; id: string; corner: number }
   | { kind: "stairsMove"; id: string; from: Point2; original: ScanStairs; moved: boolean }
-  | { kind: "stairsCorner"; id: string; corner: number };
+  | { kind: "stairsCorner"; id: string; corner: number }
+  // Box-shaped things (no-go boxes and stairs): move one side, or turn around the centre.
+  | { kind: "side"; group: "box" | "stairs"; id: string; side: number }
+  | { kind: "rotate"; group: "box" | "stairs"; id: string };
+
+interface Rect { center: Point2; size: Point2; angle: number }
+
+/** Move one side of a rectangle to p, keeping the opposite side where it is. Sides: 0 −Z, 1 +X, 2 +Z, 3 −X. */
+function moveSide(r: Rect, side: number, p: Point2, min: number): Pick<Rect, "center" | "size"> | null {
+  const c = Math.cos((r.angle * Math.PI) / 180), s = Math.sin((r.angle * Math.PI) / 180);
+  const dx = p[0] - r.center[0], dz = p[1] - r.center[1];
+  const lx = dx * c + dz * s, lz = -dx * s + dz * c;
+  const alongX = side === 1 || side === 3;
+  const sign = side === 1 || side === 2 ? 1 : -1;
+  const half = (alongX ? r.size[0] : r.size[1]) / 2;
+  const fixed = -sign * half; // the opposite side, in local coordinates
+  const moving = alongX ? lx : lz;
+  const length = (moving - fixed) * sign;
+  if (length < min) return null;
+  const mid = (moving + fixed) / 2;
+  const [ox, oz] = alongX ? [mid, 0] : [0, mid];
+  return {
+    center: [r.center[0] + ox * c - oz * s, r.center[1] + ox * s + oz * c],
+    size: alongX ? [length, r.size[1]] : [r.size[0], length],
+  };
+}
+
+/** The angle that points a rectangle's −Z side at p (where the rotation handle sits). */
+function angleTowards(r: Rect, p: Point2): number {
+  const a = (Math.atan2(p[0] - r.center[0], -(p[1] - r.center[1])) * 180) / Math.PI;
+  return (a + 360) % 360;
+}
 
 export const WALK_TOOLS: { tool: WalkTool; label: string; key: string; icon: typeof Square; hint: string }[] = [
-  { tool: "select", label: "Select", key: "V", icon: MousePointer2, hint: "Click a shape to select it · drag points or shapes · click an edge of the selection to add a point · Delete removes" },
+  { tool: "select", label: "Select", key: "V", icon: MousePointer2, hint: "Click a shape to select it · drag points or shapes · boxes: drag a side to resize it, the round handle to rotate (15° steps, Shift for free) · click an edge of a shape to add a point · Delete removes · middle-drag moves the camera" },
   { tool: "boundary", label: "Boundary", key: "B", icon: Hexagon, hint: "Click on the floor to add boundary corners in order · click the first corner to finish" },
   { tool: "box", label: "No-go box", key: "R", icon: Square, hint: "Drag on the floor to draw a box around a table or counter" },
   { tool: "shape", label: "No-go shape", key: "P", icon: Pentagon, hint: "Click corners · click the first corner or press Enter to finish · Backspace removes the last · Esc cancels" },
@@ -227,6 +258,7 @@ export function useWalkEditor({ experience, update, viewer, current, active }: O
 
   // Dragging points and shapes, started from the overlay's handles.
   const startDrag = (next: Drag, event: React.PointerEvent, record = true) => {
+    if (event.button !== 0) return;
     event.stopPropagation();
     event.preventDefault();
     if (record) history.current.push(latest.current);
@@ -258,6 +290,22 @@ export function useWalkEditor({ experience, update, viewer, current, active }: O
         const dx = p[0] - d.from[0], dz = p[1] - d.from[1];
         if (Math.hypot(dx, dz) > 0.01) d.moved = true;
         patchStairs(d.id, { center: rp([d.original.center[0] + dx, d.original.center[1] + dz]) }, "live");
+      } else if (d.kind === "side" || d.kind === "rotate") {
+        const shape: (Rect & { id: string }) | undefined = d.group === "stairs"
+          ? (exp.stairs ?? []).find((x) => x.id === d.id)
+          : (F(exp).obstacles.find((x) => x.id === d.id && x.kind === "box") as (Rect & { id: string }) | undefined);
+        if (!shape) return;
+        let patch: Partial<Rect> | null;
+        if (d.kind === "rotate") {
+          const raw = angleTowards(shape, p);
+          // Snap to 15° unless Shift is held (or snapping is off).
+          patch = { angle: round(snap && !e.shiftKey ? (Math.round(raw / 15) * 15) % 360 : raw) };
+        } else {
+          const next = moveSide(shape, d.side, snapPoint(p, undefined, e), d.group === "stairs" ? 0.3 : 0.05);
+          patch = next && { center: rp(next.center), size: [round(next.size[0]), round(next.size[1])] };
+        }
+        if (!patch) return;
+        if (d.group === "stairs") patchStairs(d.id, patch, "live"); else patchObstacle(d.id, patch, "live");
       } else if (d.kind === "stairsCorner") {
         const st = (exp.stairs ?? []).find((x) => x.id === d.id);
         if (!st) return;
@@ -336,6 +384,31 @@ export function useWalkEditor({ experience, update, viewer, current, active }: O
         ? <rect key={key} x={s[0] - 6} y={s[1] - 6} width={12} height={12} rx={3} fill={on ? "#FAC775" : "#fff"} stroke="#E5484D" strokeWidth={2.5} style={{ pointerEvents: events, cursor: "move" }} onPointerDown={onDown} />
         : <circle key={key} cx={s[0]} cy={s[1]} r={6.5} fill={on ? "#FAC775" : "#fff"} stroke="#185FA5" strokeWidth={2.5} style={{ pointerEvents: events, cursor: "move" }} onPointerDown={onDown} />;
     };
+    /** Side handles (pills on each side's middle) and a rotation handle on a stalk, for a box or stairs. */
+    const rectHandles = (r: Rect, group: "box" | "stairs", rid: string, colour: string) => {
+      const pts = obstaclePoints({ id: rid, kind: "box", label: "", center: r.center, size: r.size, angle: r.angle, padding: 0 });
+      const sides = [0, 1, 2, 3].map((i) => { const a = pts[i]!, b = pts[(i + 1) % 4]!; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] as Point2; });
+      // Sides between corners 0–1 is −Z, 1–2 +X, 2–3 +Z, 3–0 −X.
+      const c = projectFloor(v, r.center);
+      const back = sides[0]!;
+      const out = [back[0] - r.center[0], back[1] - r.center[1]];
+      const len = Math.hypot(out[0]!, out[1]!) || 1;
+      const k = metresPerPixel(v, r.center) * 34;
+      const knobAt: Point2 = [back[0] + (out[0]! / len) * k, back[1] + (out[1]! / len) * k];
+      const backS = projectFloor(v, back), knob = projectFloor(v, knobAt);
+      return <g key={`rh-${rid}`}>
+        {sides.map((m, i) => { const sp = projectFloor(v, m); if (!sp || !c) return null;
+          const ang = (Math.atan2(sp[1] - c[1], sp[0] - c[0]) * 180) / Math.PI;
+          return <rect key={`side${i}`} x={sp[0] - 9} y={sp[1] - 4} width={18} height={8} rx={4} transform={`rotate(${ang + 90} ${sp[0]} ${sp[1]})`} fill="#fff" stroke={colour} strokeWidth={2.2}
+            style={{ pointerEvents: events, cursor: i % 2 ? "ew-resize" : "ns-resize" }} onPointerDown={(e) => startDrag({ kind: "side", group, id: rid, side: i }, e)} />; })}
+        {backS && knob && <>
+          <line x1={backS[0]} y1={backS[1]} x2={knob[0]} y2={knob[1]} stroke={colour} strokeWidth={2} />
+          <circle cx={knob[0]} cy={knob[1]} r={8} fill="#fff" stroke={colour} strokeWidth={2.5} style={{ pointerEvents: events, cursor: "grab" }} onPointerDown={(e) => startDrag({ kind: "rotate", group, id: rid }, e)} />
+          <path d={`M${knob[0] - 3.5} ${knob[1] + 1.5}a3.8 3.8 0 1 1 3.5 2.3`} fill="none" stroke={colour} strokeWidth={1.6} strokeLinecap="round" style={{ pointerEvents: "none" }} />
+          {drag.current?.kind === "rotate" && drag.current.id === rid && <g style={{ pointerEvents: "none" }}><rect x={knob[0] + 12} y={knob[1] - 11} width={44} height={22} rx={7} fill="#042C53" /><text x={knob[0] + 34} y={knob[1] + 4} textAnchor="middle" fontSize={12} fontWeight={600} fill="#fff">{Math.round(r.angle)}°</text></g>}
+        </>}
+      </g>;
+    };
     const edges = (points: Point2[], closed: boolean, onDown: (index: number, e: React.PointerEvent) => void) => {
       const n = closed ? points.length : points.length - 1;
       return Array.from({ length: Math.max(0, n) }, (_, i) => {
@@ -389,6 +462,7 @@ export function useWalkEditor({ experience, update, viewer, current, active }: O
             const p = viewer.current?.toFloor(e.clientX, e.clientY);
             if (p) startDrag({ kind: "stairsMove", id: st.id, from: p, original: st, moved: false }, e); else e.stopPropagation();
           }}><path d={floorPath(v, pts, true)} fill="transparent" /></g>
+          {selecting && on && rectHandles(st, "stairs", st.id, "#1F7A4D")}
           {selecting && on && pts.map((p, i) => handle(p, `s${i}`, (e) => startDrag({ kind: "stairsCorner", id: st.id, corner: i }, e), true))}
         </g>;
       })}
@@ -424,7 +498,7 @@ export function useWalkEditor({ experience, update, viewer, current, active }: O
         setVertex(r.at); startDrag({ kind: "vertex", target: selected.id, index: r.at }, e, false);
       })}
       {selecting && selected && (selected.kind === "box"
-        ? obstaclePoints(selected).map((p, i) => handle(p, `c${i}`, (e) => startDrag({ kind: "corner", id: selected.id, corner: i }, e), true))
+        ? <>{rectHandles(selected, "box", selected.id, "#E5484D")}{obstaclePoints(selected).map((p, i) => handle(p, `c${i}`, (e) => startDrag({ kind: "corner", id: selected.id, corner: i }, e), true))}</>
         : selected.points.map((p, i) => handle(p, `o${i}`, (e) => { setVertex(i); startDrag({ kind: "vertex", target: selected.id, index: i }, e); }, true, vertex === i)))}
       {selected && (() => { const s = projectFloor(v, obstaclePoints(selected)[0]!); return s ? <g style={{ pointerEvents: "none" }}><rect x={s[0] + 8} y={s[1] - 30} width={label(selected).length * 6.6 + 16} height={22} rx={7} fill={selected.kind === "line" ? "#F5A524" : "#E5484D"} /><text x={s[0] + 16} y={s[1] - 15} fontSize={12} fontWeight={600} fill={selected.kind === "line" ? "#042C53" : "#fff"}>{label(selected)}</text></g> : null; })()}
       {pending.length > 0 && <path d={floorPath(v, hover ? [...pending, snapPoint(hover, pending.at(-1))] : pending, false)} stroke={tool === "line" ? "#F5A524" : "#E5484D"} strokeWidth={2.5} strokeDasharray="6 5" fill="none" />}
