@@ -1,6 +1,6 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type ReactNode } from "react";
-import type { ScanPose, Point2, Vec3, WalkWorld } from "@visita/shared-types";
-import { constrainWalk, normalizeScanPose } from "@visita/shared-types";
+import type { ScanPose, Point2, Vec3, WalkScene, WalkState } from "@visita/shared-types";
+import { normalizeScanPose, syncWalkState, walkSceneStep } from "@visita/shared-types";
 import { screenToFloor, type CameraView } from "./walk-view";
 
 export interface ScanPreviewHandle {
@@ -17,7 +17,7 @@ export type FloorPhase = "down" | "move" | "up" | "hover";
 interface Props {
   src: string;
   rotation: Vec3;
-  world: WalkWorld;
+  scene: WalkScene;
   testBoundary: boolean;
   onPose: (pose: ScanPose) => void;
   onReady?: () => void;
@@ -37,11 +37,11 @@ const sameView = (a: CameraView | null, b: CameraView) => !!a && a.width === b.w
   && a.position.every((n, i) => n === b.position[i]) && a.back.every((n, i) => n === b.back[i]) && a.right.every((n, i) => n === b.right[i]);
 
 /** The admin's scan preview. Walk: W/A/S/D move, Q/E height, drag to look. Top-down: drag to pan, scroll to zoom. */
-export const ScanPreview = forwardRef<ScanPreviewHandle, Props>(function ScanPreview({ src, rotation, world, testBoundary, onPose, onReady, mode = "walk", floorY = 0, sliceHeight = 2.2, overlay, onFloorPointer, onFloorClick }, ref) {
+export const ScanPreview = forwardRef<ScanPreviewHandle, Props>(function ScanPreview({ src, rotation, scene, testBoundary, onPose, onReady, mode = "walk", floorY = 0, sliceHeight = 2.2, overlay, onFloorPointer, onFloorClick }, ref) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const state = useRef<{ pose: ScanPose; setPose: (pose: ScanPose) => void } | null>(null);
-  const options = useRef({ rotation, world, testBoundary, onPose, onReady, mode, floorY, sliceHeight, onFloorPointer, onFloorClick });
-  options.current = { rotation, world, testBoundary, onPose, onReady, mode, floorY, sliceHeight, onFloorPointer, onFloorClick };
+  const options = useRef({ rotation, scene, testBoundary, onPose, onReady, mode, floorY, sliceHeight, onFloorPointer, onFloorClick });
+  options.current = { rotation, scene, testBoundary, onPose, onReady, mode, floorY, sliceHeight, onFloorPointer, onFloorClick };
   const viewRef = useRef<CameraView | null>(null);
   const [view, setView] = useState<CameraView | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -91,7 +91,7 @@ export const ScanPreview = forwardRef<ScanPreviewHandle, Props>(function ScanPre
         const { mode: current, floorY: floor, sliceHeight: slice } = options.current;
         if (current === "top") {
           if (!top.fitted) {
-            const area = options.current.world.walkable;
+            const area = options.current.scene.floors.flatMap((f) => f.world.walkable);
             if (area.length >= 3) {
               const xs = area.map((p) => p[0]), zs = area.map((p) => p[1]);
               top.center = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...zs) + Math.max(...zs)) / 2];
@@ -213,6 +213,7 @@ export const ScanPreview = forwardRef<ScanPreviewHandle, Props>(function ScanPre
       };
 
       let lastReport = 0;
+      let walking: WalkState = { floor: 0, stairs: null };
       let lastFloor = options.current.floorY, lastSlice = options.current.sliceHeight;
       const heading = new pc.Quat();
       const forwardDirection = new pc.Vec3();
@@ -239,10 +240,12 @@ export const ScanPreview = forwardRef<ScanPreviewHandle, Props>(function ScanPre
             pose.position[1] + vertical * speed,
             pose.position[2] + (forwardDirection.z * forward + rightDirection.z * strafe) * speed,
           ], rotation: [...pose.rotation] };
-          const { world: limits, testBoundary: limited } = options.current;
-          if (limited && limits.walkable.length >= 3) {
-            const at = constrainWalk([pose.position[0], pose.position[2]], [next.position[0], next.position[2]], limits);
-            next.position[0] = at[0]; next.position[2] = at[1]; next.position[1] = pose.position[1];
+          const { scene: limits, testBoundary: limited } = options.current;
+          if (limited && limits.floors.some((f) => f.world.walkable.length >= 3)) {
+            walking = syncWalkState(walking, pose.position, limits);
+            const step = walkSceneStep(walking, [pose.position[0], pose.position[2]], [next.position[0], next.position[2]], limits);
+            walking = step.state;
+            next.position[0] = step.at[0]; next.position[2] = step.at[1]; next.position[1] = step.y ?? pose.position[1];
           }
           setPose(next);
         }

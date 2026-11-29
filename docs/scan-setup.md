@@ -49,10 +49,22 @@ screens, the viewer appears above the controls.
    captured again before saving. Existing live scans without a setup keep their
    previous starting view and free movement.
 
-The walking area is one flat floor: an outline, no-go areas and barrier lines
-inside it, and a body radius that keeps visitors that far from all of them.
-Scans set up before obstacles existed keep a radius of 0 until an admin sets
-one. Multiple floors and stairs are the next step. Place the outline conservatively. Generated voxel
+Each floor has its own outline, no-go areas and barrier lines; a body radius
+keeps visitors that far from all of them. Scans set up before obstacles
+existed keep a radius of 0 until an admin sets one.
+
+**Floors and stairs.** Use **+ Add floor** in the editor's floor bar, set the
+new floor's height (or stand at its level and use **Floor = camera height −
+eye height**), and draw its boundary. Then, on the lower floor, choose Stairs
+(S, from outside the preview since S also walks back) and drag over the
+flight. The arrow points up; **Flip direction** reverses it. Visitors get on
+only at either end, rise smoothly between the two floor heights, and step off
+onto the other floor, so line the top edge up with the upper floor's boundary.
+Other floors show faintly while you edit one. Tour stops are added on the
+floor selected in the editor, at that floor's eye height. Visitors see a floor
+switch at the top of the walkthrough; it jumps to the floor's first tour stop,
+else the top of its stairs, else its middle. The ground floor stays in the
+original fields, so older visitor pages keep working. Place the outline conservatively. Generated voxel
 collision and automatic preview creation are later enhancements and will need
 processing outside the Cloudflare upload Worker.
 

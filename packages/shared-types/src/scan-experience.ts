@@ -10,6 +10,8 @@ export interface ScanStop {
   id: string;
   label: string;
   pose: ScanPose;
+  /** The floor this stop is on (missing means the ground floor). */
+  floorId?: string;
 }
 
 /** Something visitors can't walk into: a table, a counter, a partition. */
@@ -27,9 +29,41 @@ export interface ScanExperience {
   obstacles?: ScanObstacle[];
   /** How far visitors stay from walls and obstacles, in metres. Missing means 0 (older setups). */
   bodyRadius?: number;
-  /** Floor level (Y) the admin editor draws on. */
+  /** Floor level (Y) of the ground floor, which the admin editor draws on. */
   floorY?: number;
+  /** The ground floor's name (default "Ground"). */
+  floorName?: string;
+  /** Floors above (or below) the ground floor, each with its own walking area. */
+  floors?: ScanFloor[];
+  /** Stairs linking two floors. */
+  stairs?: ScanStairs[];
 }
+
+/** One floor of a scan. The ground floor lives in the experience's top-level fields. */
+export interface ScanFloor {
+  id: string;
+  name: string;
+  floorY: number;
+  walkable: Point2[];
+  obstacles: ScanObstacle[];
+}
+
+/**
+ * A flight of stairs: a rectangle on the floor plan. Its local -Z edge (the
+ * "bottom") meets the `from` floor and its +Z edge (the "top") the `to` floor.
+ */
+export interface ScanStairs {
+  id: string;
+  label: string;
+  from: string;
+  to: string;
+  center: Point2;
+  size: Point2; // width (across), length (up the stairs)
+  angle: number;
+}
+
+export const GROUND_FLOOR = "ground";
+export const MAX_FLOORS = 6;
 
 export const MAX_BODY_RADIUS = 0.6;
 export const MAX_OBSTACLES = 100;
@@ -240,6 +274,228 @@ function obstacleError(o: ScanObstacle): string | null {
   return null;
 }
 
+/** The ground floor's level: saved, or a guess 1.5 m below the entrance view. */
+export function groundFloorY(value: Pick<ScanExperience, "floorY" | "start">): number {
+  return value.floorY ?? (value.start ? Math.round((value.start.position[1] - 1.5) * 1000) / 1000 : 0);
+}
+
+/** Every floor, ground first. */
+export function scanFloors(value: ScanExperience): ScanFloor[] {
+  return [
+    { id: GROUND_FLOOR, name: value.floorName?.trim() || "Ground", floorY: groundFloorY(value), walkable: value.walkable, obstacles: value.obstacles ?? [] },
+    ...(value.floors ?? []),
+  ];
+}
+
+/** Change one floor (by index, ground is 0) and return the new experience. */
+export function setScanFloor(value: ScanExperience, index: number, patch: Partial<Omit<ScanFloor, "id">>): ScanExperience {
+  if (index === 0) {
+    const next = { ...value };
+    if (patch.walkable) next.walkable = patch.walkable;
+    if (patch.obstacles) next.obstacles = patch.obstacles;
+    if (patch.floorY !== undefined) next.floorY = patch.floorY;
+    if (patch.name !== undefined) next.floorName = patch.name;
+    return next;
+  }
+  return { ...value, floors: (value.floors ?? []).map((f, i) => i === index - 1 ? { ...f, ...patch } : f) };
+}
+
+/** Eye height above the floor, from the entrance view. */
+export function eyeHeight(value: ScanExperience): number {
+  return value.start ? value.start.position[1] - groundFloorY(value) : 1.5;
+}
+
+/** The corners of a flight of stairs, bottom edge first: bottom-left, bottom-right, top-right, top-left. */
+export function stairsPoints(s: ScanStairs): Point2[] {
+  return obstaclePoints({ id: s.id, kind: "box", label: s.label, center: s.center, size: s.size, angle: s.angle, padding: 0 });
+}
+
+function toLocal(s: ScanStairs, p: Point2): Point2 {
+  const c = Math.cos((s.angle * Math.PI) / 180), sn = Math.sin((s.angle * Math.PI) / 180);
+  const dx = p[0] - s.center[0], dz = p[1] - s.center[1];
+  return [dx * c + dz * sn, -dx * sn + dz * c];
+}
+
+function toWorld(s: ScanStairs, [x, z]: Point2): Point2 {
+  const c = Math.cos((s.angle * Math.PI) / 180), sn = Math.sin((s.angle * Math.PI) / 180);
+  return [s.center[0] + x * c - z * sn, s.center[1] + x * sn + z * c];
+}
+
+export interface WalkScene {
+  floors: { id: string; floorY: number; world: WalkWorld }[];
+  stairs: ScanStairs[];
+  eye: number;
+  bodyRadius: number;
+}
+
+export interface WalkState {
+  floor: number;
+  stairs: string | null;
+}
+
+/** Everything a visitor's walking needs, for every floor. */
+export function walkScene(value: ScanExperience | null | undefined): WalkScene {
+  if (!value) return { floors: [{ id: GROUND_FLOOR, floorY: 0, world: walkWorld(null) }], stairs: [], eye: 1.5, bodyRadius: 0 };
+  const base = walkWorld(value);
+  const floors = scanFloors(value);
+  const ids = new Set(floors.map((f) => f.id));
+  const stairs = (value.stairs ?? []).filter((s) => ids.has(s.from) && ids.has(s.to) && s.from !== s.to);
+  return {
+    floors: floors.map((f) => ({
+      id: f.id,
+      floorY: f.floorY,
+      // A flight of stairs is solid from the side: visitors only get on at either end.
+      world: { walkable: f.walkable, bodyRadius: base.bodyRadius, obstacles: [
+        ...f.obstacles,
+        ...stairs.filter((s) => s.from === f.id || s.to === f.id).map((s) => ({ id: s.id, kind: "box" as const, label: s.label, center: s.center, size: s.size, angle: s.angle, padding: 0 })),
+      ] },
+    })),
+    stairs,
+    eye: eyeHeight(value),
+    bodyRadius: base.bodyRadius,
+  };
+}
+
+const multiFloor = (scene: WalkScene) => scene.floors.length > 1 || scene.stairs.length > 0;
+
+/** The floor whose eye height is nearest y. */
+export function floorAtHeight(scene: WalkScene, y: number): number {
+  let best = 0;
+  scene.floors.forEach((f, i) => { if (Math.abs(f.floorY + scene.eye - y) < Math.abs(scene.floors[best]!.floorY + scene.eye - y)) best = i; });
+  return best;
+}
+
+/** Re-derive the walking state after the camera was moved directly (a tour stop or a floor jump). */
+export function syncWalkState(state: WalkState, position: Vec3, scene: WalkScene): WalkState {
+  if (state.stairs) {
+    const s = scene.stairs.find((x) => x.id === state.stairs);
+    if (s) {
+      const [lx, lz] = toLocal(s, [position[0], position[2]]);
+      const low = Math.min(...[s.from, s.to].map((id) => scene.floors.find((f) => f.id === id)!.floorY)) + scene.eye - 0.2;
+      const high = Math.max(...[s.from, s.to].map((id) => scene.floors.find((f) => f.id === id)!.floorY)) + scene.eye + 0.2;
+      if (Math.abs(lx) <= s.size[0] / 2 + 0.05 && Math.abs(lz) <= s.size[1] / 2 + 0.05 && position[1] >= low && position[1] <= high) return state;
+    }
+  }
+  return { floor: floorAtHeight(scene, position[1]), stairs: null };
+}
+
+/**
+ * One walking step across floors. On a floor, the usual limits apply and a
+ * visitor walking into either end of a flight of stairs steps onto it; on the
+ * stairs they stay between its sides, rise or fall with it, and step off at
+ * the other end onto that floor. y is null for a single-floor scan, where
+ * height never changes (as before floors existed).
+ */
+export function walkSceneStep(state: WalkState, from: Point2, to: Point2, scene: WalkScene): { state: WalkState; at: Point2; y: number | null } {
+  if (!multiFloor(scene)) return { state, at: constrainWalk(from, to, scene.floors[0]!.world), y: null };
+  const floorIndex = (id: string) => Math.max(0, scene.floors.findIndex((f) => f.id === id));
+  const r = scene.bodyRadius;
+  if (state.stairs) {
+    const s = scene.stairs.find((x) => x.id === state.stairs);
+    if (s) {
+      const [w, d] = s.size;
+      const side = Math.max(0, Math.min(r, w / 2 - 0.05));
+      const [lxRaw, lz] = toLocal(s, to);
+      const lx = Math.max(-w / 2 + side, Math.min(w / 2 - side, lxRaw));
+      const bottom = scene.floors[floorIndex(s.from)]!, top = scene.floors[floorIndex(s.to)]!;
+      if (lz < -d / 2) return { state: { floor: floorIndex(s.from), stairs: null }, at: toWorld(s, [lx, -d / 2 - r - 0.05]), y: bottom.floorY + scene.eye };
+      if (lz > d / 2) return { state: { floor: floorIndex(s.to), stairs: null }, at: toWorld(s, [lx, d / 2 + r + 0.05]), y: top.floorY + scene.eye };
+      const t = (lz + d / 2) / d;
+      return { state, at: toWorld(s, [lx, lz]), y: bottom.floorY + (top.floorY - bottom.floorY) * t + scene.eye };
+    }
+    state = { floor: state.floor, stairs: null };
+  }
+  const floor = scene.floors[state.floor] ?? scene.floors[0]!;
+  for (const s of scene.stairs) {
+    const end = s.from === floor.id ? -1 : s.to === floor.id ? 1 : 0;
+    if (!end) continue;
+    const [w, d] = s.size;
+    const [fx, fz] = toLocal(s, from);
+    const [tx, tz] = toLocal(s, to);
+    // How far outside the stairs' end edge the visitor stands (0 = on the edge).
+    const outside = end < 0 ? -d / 2 - fz : fz - d / 2;
+    const inward = end < 0 ? tz > fz : tz < fz;
+    if (inward && Math.abs(fx) <= w / 2 && outside >= -0.05 && outside <= r + 0.35) {
+      const side = Math.max(0, Math.min(r, w / 2 - 0.05));
+      const lx = Math.max(-w / 2 + side, Math.min(w / 2 - side, tx));
+      return { state: { floor: state.floor, stairs: s.id }, at: toWorld(s, [lx, end * (d / 2 - 0.02)]), y: floor.floorY + scene.eye };
+    }
+  }
+  return { state, at: constrainWalk(from, to, floor.world), y: floor.floorY + scene.eye };
+}
+
+/** Where a visitor lands when they jump to a floor: its first tour stop, the top or bottom of its stairs, or its middle. */
+export function floorEntry(value: ScanExperience, index: number): ScanPose | null {
+  const floors = scanFloors(value);
+  const floor = floors[index];
+  if (!floor || !value.start) return null;
+  if (index === 0) return value.start;
+  const y = floor.floorY + eyeHeight(value);
+  const stop = value.stops.find((x) => x.floorId === floor.id);
+  if (stop) return stop.pose;
+  const s = (value.stairs ?? []).find((x) => x.to === floor.id || x.from === floor.id);
+  if (s) {
+    const end = s.to === floor.id ? 1 : -1;
+    const at = toWorld(s, [0, end * (s.size[1] / 2 + 0.8)]);
+    // Face away from the stairs. PlayCanvas yaw 0 looks along -Z.
+    const away = toWorld(s, [0, end * (s.size[1] / 2 + 2)]);
+    const yaw = (Math.atan2(-(away[0] - at[0]), -(away[1] - at[1])) * 180) / Math.PI;
+    return { position: [at[0], y, at[1]], rotation: [0, yaw, 0] };
+  }
+  if (floor.walkable.length < 3) return null;
+  const cx = floor.walkable.reduce((n, p) => n + p[0], 0) / floor.walkable.length;
+  const cz = floor.walkable.reduce((n, p) => n + p[1], 0) / floor.walkable.length;
+  return { position: [cx, y, cz], rotation: [0, value.start.rotation[1], 0] };
+}
+
+function polygonError(points: Point2[], name: string): string | null {
+  if (points.length < 3 || points.some((p) => !vec(p, 2))) return `Add at least three corners to the ${name} boundary.`;
+  let area = 0;
+  for (let i = 0; i < points.length; i++) {
+    const a = points[i]!, b = points[(i + 1) % points.length]!;
+    area += a[0] * b[1] - b[0] * a[1];
+  }
+  for (let i = 0; i < points.length; i++) {
+    for (let j = i + 2; j < points.length; j++) {
+      if (i === 0 && j === points.length - 1) continue;
+      if (crosses(points[i]!, points[(i + 1) % points.length]!, points[j]!, points[(j + 1) % points.length]!)) return `The ${name} boundary crosses itself. Reorder its corners.`;
+    }
+  }
+  if (Math.abs(area) < 0.01) return `The ${name} boundary is too small.`;
+  return null;
+}
+
+function floorsError(value: ScanExperience): string | null {
+  if (value.floorName !== undefined && (typeof value.floorName !== "string" || value.floorName.length > 40)) return "Floor names must be 40 characters or fewer.";
+  if (value.floors !== undefined) {
+    if (!Array.isArray(value.floors) || value.floors.length > MAX_FLOORS - 1) return `Keep it to ${MAX_FLOORS} floors or fewer.`;
+    const seen = new Set([GROUND_FLOOR]);
+    for (const f of value.floors) {
+      if (!f || typeof f.id !== "string" || !f.id || seen.has(f.id)) return "Each floor needs its own id.";
+      seen.add(f.id);
+      if (typeof f.name !== "string" || !f.name.trim() || f.name.length > 40) return "Each floor needs a name of 40 characters or fewer.";
+      if (!finite(f.floorY)) return `Set a valid height for “${f.name}”.`;
+      if (!Array.isArray(f.walkable) || !Array.isArray(f.obstacles)) return `“${f.name}” is invalid.`;
+      const issue = polygonError(f.walkable, `“${f.name}”`);
+      if (issue) return issue;
+      if (f.obstacles.length > MAX_OBSTACLES) return `Keep “${f.name}” to ${MAX_OBSTACLES} obstacles or fewer.`;
+      for (const o of f.obstacles) { const bad = obstacleError(o); if (bad) return bad; }
+    }
+  }
+  if (value.stairs !== undefined) {
+    if (!Array.isArray(value.stairs) || value.stairs.length > 20) return "Keep it to 20 flights of stairs or fewer.";
+    const ids = new Set(scanFloors(value).map((f) => f.id));
+    for (const st of value.stairs) {
+      const name = typeof st?.label === "string" && st.label.trim() ? st.label.trim() : "Stairs";
+      if (!st || !st.id || typeof st.label !== "string" || st.label.length > 80) return "Each flight of stairs needs a name of 80 characters or fewer.";
+      if (!ids.has(st.from) || !ids.has(st.to) || st.from === st.to) return `“${name}” must link two different floors.`;
+      if (!vec(st.center, 2) || !vec(st.size, 2) || !finite(st.angle)) return `“${name}” has invalid numbers.`;
+      if (st.size[0] < 0.3 || st.size[1] < 0.3) return `“${name}” is too small.`;
+    }
+  }
+  return null;
+}
+
 export function scanExperienceError(value: ScanExperience): string | null {
   if (!vec(value.rotation, 3)) return "Set a valid scan orientation.";
   if (!pose(value.start)) return "Set the starting view.";
@@ -269,10 +525,16 @@ export function scanExperienceError(value: ScanExperience): string | null {
     if (inside) return `The starting view is inside “${inside.label}”.`;
   }
   if (value.stops.length > 20) return "Keep the tour to 20 stops or fewer.";
+  const floorIssue = floorsError(value);
+  if (floorIssue) return floorIssue;
+  const floors = scanFloors(value);
+  const eye = eyeHeight(value);
   for (const stop of value.stops) {
     if (!stop.id || !stop.label.trim() || stop.label.length > 80 || !pose(stop.pose)) return "Each stop needs a name and a valid view.";
-    if (Math.abs(stop.pose.position[1] - value.start.position[1]) > 0.15) return `“${stop.label}” needs the same eye height as the start view.`;
-    if (!insideWalkable([stop.pose.position[0], stop.pose.position[2]], value.walkable)) return `“${stop.label}” is outside the walkable area.`;
+    const floor = floors.find((f) => f.id === (stop.floorId ?? GROUND_FLOOR));
+    if (!floor) return `“${stop.label}” is on a floor that no longer exists.`;
+    if (Math.abs(stop.pose.position[1] - (floor.floorY + eye)) > 0.15) return floors.length > 1 ? `“${stop.label}” needs the eye height of ${floor.name}.` : `“${stop.label}” needs the same eye height as the start view.`;
+    if (!insideWalkable([stop.pose.position[0], stop.pose.position[2]], floor.walkable)) return `“${stop.label}” is outside the walkable area.`;
   }
   return null;
 }

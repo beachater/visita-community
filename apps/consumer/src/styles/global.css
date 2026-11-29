@@ -212,6 +212,24 @@
    loader pulses gently while a download hasn't reported its size. */
 .walkthrough-move-pad { bottom: calc(env(safe-area-inset-bottom, 0px) + 6rem); }
 @media (min-width: 768px) { .walkthrough-move-pad { bottom: 1rem; } }
+
+/* Floor switch (approved 2026-11-29): only for scans with more than one floor.
+   Phones: centred under the close/save row. Desktop: centred over the room,
+   beside the details panel, in line with the top buttons. */
+.walkthrough-floor-switch {
+  position: absolute; z-index: 20; left: 50%; transform: translateX(-50%);
+  top: calc(max(1rem, env(safe-area-inset-top)) + 3.5rem);
+  display: flex; gap: 2px; padding: 4px; border-radius: 999px;
+  background: rgb(4 44 83 / .6); backdrop-filter: blur(12px);
+  box-shadow: inset 0 1px 0 rgb(230 241 251 / .4);
+}
+.walkthrough-floor-switch button {
+  height: 2.125rem; padding: 0 .875rem; border: 0; border-radius: 999px; cursor: pointer;
+  background: transparent; color: var(--cloud); font: 600 .8125rem/1 var(--font-sans, inherit);
+}
+.walkthrough-floor-switch button.is-on { background: var(--cloud); color: var(--navy); }
+.walkthrough-floor-switch button:focus-visible { outline: 2px solid var(--sky); outline-offset: 2px; }
+@media (min-width: 768px) { .walkthrough-floor-switch { top: .75rem; left: calc(50% + var(--panel-w, 0px) / 2); } }
 @keyframes splat-breathe { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
 .splat-loader-breathe { animation: splat-breathe 1.6s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .splat-loader-breathe { animation: none; } }

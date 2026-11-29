@@ -1,7 +1,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import type * as PC from "playcanvas";
 import type { CameraControls } from "playcanvas/scripts/esm/camera-controls.mjs";
-import { normalizeScanPose, walkWorld, type ScanExperience, type ScanPose } from "@visita/shared-types";
+import { floorEntry, normalizeScanPose, scanFloors, walkScene, type ScanExperience, type ScanPose } from "@visita/shared-types";
 import type { DeviceProfile } from "../../lib/splat/device";
 import { splatFormat } from "../../lib/splat/source";
 import { createWalkController } from "@visita/splat/walk-controller";
@@ -59,6 +59,7 @@ export const SplatViewer = forwardRef<SplatViewerHandle, SplatViewerProps>(funct
   const [, setDetail] = useState<DetailState>(null);
   const [joystick, setJoystick] = useState<[number, number, number, number] | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [floor, setFloor] = useState(0);
   const experienceRef = useRef(experience);
   experienceRef.current = experience;
   const goToRef = useRef<(pose: ScanPose) => void>(() => {});
@@ -146,7 +147,7 @@ export const SplatViewer = forwardRef<SplatViewerHandle, SplatViewerProps>(funct
       // Walk the room at eye height: virtual joystick on the left half of the
       // screen, drag to look on the right half. The walk controller replaces
       // the fly controller before fly mode attaches it.
-      (controls as unknown as { _flyController: PC.FlyController })._flyController = createWalkController(pc, walkWorld(experienceRef.current));
+      (controls as unknown as { _flyController: PC.FlyController })._flyController = createWalkController(pc, walkScene(experienceRef.current), setFloor);
       controls.enableOrbit = false;
       controls.enableFly = true;
       controls.enablePan = false;
@@ -407,6 +408,7 @@ export const SplatViewer = forwardRef<SplatViewerHandle, SplatViewerProps>(funct
           download sizes, and full detail swapping in without a status pill
           (if it fails, the preview, which is the real room, simply stays). */}
       {!error && progress.stage === "done" && <MovePad touchStick={joystick} />}
+      {!error && progress.stage === "done" && experience && <FloorSwitch experience={experience} floor={floor} onPick={(i) => { const pose = floorEntry(experience, i); if (pose) goToRef.current(pose); }} />}
       {!error && progress.stage !== "done" && <SplatLoader progress={progress} cafeName={cafeName} />}
       {error && (
         <div role="alert" style={overlayStyle}>
@@ -420,6 +422,21 @@ export const SplatViewer = forwardRef<SplatViewerHandle, SplatViewerProps>(funct
   );
 });
 
+
+/** "Ground · Upstairs": jump between floors. Only shown for scans with more than one. */
+function FloorSwitch({ experience, floor, onPick }: { experience: ScanExperience; floor: number; onPick: (index: number) => void }) {
+  const floors = scanFloors(experience);
+  if (floors.length < 2) return null;
+  return (
+    <div role="group" aria-label="Floor" className="walkthrough-floor-switch">
+      {floors.map((f, i) => (
+        <button key={f.id} type="button" aria-pressed={i === floor} onClick={() => onPick(i)} className={i === floor ? "is-on" : undefined}>
+          {f.name}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 const overlayStyle = {
   position: "absolute" as const,
