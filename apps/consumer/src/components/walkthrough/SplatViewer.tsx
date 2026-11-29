@@ -1,7 +1,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import type * as PC from "playcanvas";
 import type { CameraControls } from "playcanvas/scripts/esm/camera-controls.mjs";
-import { normalizeScanPose, type ScanExperience, type ScanPose } from "@visita/shared-types";
+import { normalizeScanPose, walkWorld, type ScanExperience, type ScanPose } from "@visita/shared-types";
 import type { DeviceProfile } from "../../lib/splat/device";
 import { splatFormat } from "../../lib/splat/source";
 import { createWalkController } from "@visita/splat/walk-controller";
@@ -146,7 +146,7 @@ export const SplatViewer = forwardRef<SplatViewerHandle, SplatViewerProps>(funct
       // Walk the room at eye height: virtual joystick on the left half of the
       // screen, drag to look on the right half. The walk controller replaces
       // the fly controller before fly mode attaches it.
-      (controls as unknown as { _flyController: PC.FlyController })._flyController = createWalkController(pc, experienceRef.current?.walkable);
+      (controls as unknown as { _flyController: PC.FlyController })._flyController = createWalkController(pc, walkWorld(experienceRef.current));
       controls.enableOrbit = false;
       controls.enableFly = true;
       controls.enablePan = false;
