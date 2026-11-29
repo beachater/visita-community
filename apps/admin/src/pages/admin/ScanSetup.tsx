@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ArrowDown, ArrowUp, CircleHelp, Maximize2, Minimize2, RotateCcw, Trash2 } from "lucide-react";
-import type { Json, Point2, ScanExperience, ScanObstacle, ScanPose, ScanStop } from "@visita/shared-types";
-import { emptyScanExperience, parseScanExperience, scanExperienceError } from "@visita/shared-types";
+import type { Json, Point2, ScanExperience, ScanFloor, ScanObstacle, ScanPose, ScanStairs, ScanStop } from "@visita/shared-types";
+import { emptyScanExperience, eyeHeight, GROUND_FLOOR, parseScanExperience, scanExperienceError, scanFloors } from "@visita/shared-types";
 import { Button } from "@visita/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@visita/ui/dialog";
 import { Input } from "@visita/ui/input";
@@ -32,6 +32,9 @@ function readDraft(raw: Json): ScanExperience {
     // New setups start with a 0.25 m body; older ones keep 0 until an admin changes it.
     bodyRadius: typeof value.bodyRadius === "number" ? value.bodyRadius : Array.isArray(value.walkable) && value.walkable.length ? undefined : 0.25,
     ...(typeof value.floorY === "number" ? { floorY: value.floorY } : {}),
+    ...(typeof value.floorName === "string" ? { floorName: value.floorName } : {}),
+    ...(Array.isArray(value.floors) ? { floors: value.floors as ScanFloor[] } : {}),
+    ...(Array.isArray(value.stairs) ? { stairs: value.stairs as ScanStairs[] } : {}),
   };
 }
 
@@ -99,17 +102,21 @@ export function ScanSetup({ scan, onPublished, onCancel }: { scan: ScanDraft; on
   const captureCorner = () => {
     const at = pose(); if (!at) return;
     const corner: Point2 = [at.position[0], at.position[2]];
-    if (experience.walkable.some((p) => Math.hypot(p[0] - corner[0], p[1] - corner[1]) < 0.15)) return setError("Move farther from the previous corner.");
-    editor.commit({ ...experience, walkable: [...experience.walkable, corner] });
+    const area = editor.here.walkable;
+    if (area.some((p) => Math.hypot(p[0] - corner[0], p[1] - corner[1]) < 0.15)) return setError("Move farther from the previous corner.");
+    editor.commit(editor.put(experience, { walkable: [...area, corner] }));
     viewer.current?.focus();
   };
   const addStop = () => {
     const at = pose(); if (!at) return;
     if (!experience.start) return setError("Set the entrance view before adding stops.");
     if (!label.trim()) return setError("Name this stop first.");
-    at.position[1] = experience.start.position[1];
+    // A stop is on the floor chosen in the walking area editor, at that floor's eye height.
+    const floor = editor.here;
+    at.position[1] = floor.floorY + eyeHeight(experience);
     viewer.current?.goTo(at);
-    update({ ...experience, stops: [...experience.stops, { id: crypto.randomUUID(), label: label.trim(), pose: at }] });
+    const stop: ScanStop = { id: crypto.randomUUID(), label: label.trim(), pose: at, ...(floor.id !== GROUND_FLOOR ? { floorId: floor.id } : {}) };
+    update({ ...experience, stops: [...experience.stops, stop] });
     setLabel("");
     viewer.current?.focus();
   };
@@ -150,7 +157,7 @@ export function ScanSetup({ scan, onPublished, onCancel }: { scan: ScanDraft; on
     <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(22rem,27rem)] xl:items-start">
     <div className={`grid min-w-0 gap-3 xl:sticky xl:top-4 ${tall} xl:min-h-[28rem] xl:grid-rows-[minmax(0,1fr)_auto]`}>
       <div className="relative min-h-0">
-        <ScanPreview key={scan.id} ref={viewer} src={src} rotation={experience.rotation} world={editor.world} testBoundary={testBoundary} onPose={setCurrent} onReady={() => setPreviewReady(true)}
+        <ScanPreview key={scan.id} ref={viewer} src={src} rotation={experience.rotation} scene={editor.scene} testBoundary={testBoundary} onPose={setCurrent} onReady={() => setPreviewReady(true)}
           mode={drawing ? editor.mode : "walk"} floorY={editor.floorY} sliceHeight={editor.sliceHeight} overlay={editor.overlay} onFloorPointer={editor.onFloorPointer} onFloorClick={editor.onFloorClick} />
         {drawing && previewReady && <><WalkToolbar editor={editor} /><WalkViewBar editor={editor} /></>}
       </div>
@@ -187,7 +194,7 @@ export function ScanSetup({ scan, onPublished, onCancel }: { scan: ScanDraft; on
     </div>}
 
     {step === 2 && <div className="grid gap-4">
-      <WalkInspector editor={editor} experience={experience} onAddCornerAtCamera={captureCorner} previewReady={previewReady} />
+      <WalkInspector editor={editor} experience={experience} onAddCornerAtCamera={captureCorner} previewReady={previewReady} previewEye={() => viewer.current?.pose()?.position[1] ?? null} />
       <Button className="w-fit" variant="outline" onClick={() => setStep(3)}>Next: tour stops</Button>
     </div>}
 
@@ -196,7 +203,7 @@ export function ScanSetup({ scan, onPublished, onCancel }: { scan: ScanDraft; on
       <p className="text-sm leading-relaxed text-muted-foreground">Stops are optional. Walk to a useful spot, face what visitors should notice, and give it a simple name such as “Counter” or “Window seating.” Visitors can use Previous and Next to jump between stops and can still explore freely.</p>
       <div className="grid gap-2"><Label htmlFor="stop-name">Name this view</Label><div className="flex flex-wrap gap-2"><Input id="stop-name" className="min-w-40 flex-1" placeholder="Counter, seating, entrance…" maxLength={80} value={label} onChange={(e) => setLabel(e.target.value)} /><Button onClick={addStop} disabled={!previewReady}>Add stop here</Button></div></div>
       {experience.stops.length === 0 && <p className="text-sm text-muted-foreground">No tour stops yet. They are optional.</p>}
-      <ol className="grid gap-2">{experience.stops.map((stop, index) => <li key={stop.id} className="flex flex-wrap items-center gap-2 rounded-lg border p-2"><span className="min-w-0 flex-1 text-sm">{index + 1}. {stop.label}</span><Button variant="ghost" size="icon-sm" aria-label={`Go to ${stop.label}`} onClick={() => viewer.current?.goTo(stop.pose)}><RotateCcw /></Button><Button variant="ghost" size="icon-sm" aria-label={`Move ${stop.label} up`} disabled={index === 0} onClick={() => moveStop(index, -1)}><ArrowUp /></Button><Button variant="ghost" size="icon-sm" aria-label={`Move ${stop.label} down`} disabled={index === experience.stops.length - 1} onClick={() => moveStop(index, 1)}><ArrowDown /></Button><Button variant="ghost" size="icon-sm" aria-label={`Remove ${stop.label}`} onClick={() => update({ ...experience, stops: experience.stops.filter((item) => item.id !== stop.id) })}><Trash2 /></Button></li>)}</ol>
+      <ol className="grid gap-2">{experience.stops.map((stop, index) => <li key={stop.id} className="flex flex-wrap items-center gap-2 rounded-lg border p-2"><span className="min-w-0 flex-1 text-sm">{index + 1}. {stop.label}{experience.floors?.length ? <span className="text-muted-foreground"> · {scanFloors(experience).find((f) => f.id === (stop.floorId ?? GROUND_FLOOR))?.name}</span> : null}</span><Button variant="ghost" size="icon-sm" aria-label={`Go to ${stop.label}`} onClick={() => viewer.current?.goTo(stop.pose)}><RotateCcw /></Button><Button variant="ghost" size="icon-sm" aria-label={`Move ${stop.label} up`} disabled={index === 0} onClick={() => moveStop(index, -1)}><ArrowUp /></Button><Button variant="ghost" size="icon-sm" aria-label={`Move ${stop.label} down`} disabled={index === experience.stops.length - 1} onClick={() => moveStop(index, 1)}><ArrowDown /></Button><Button variant="ghost" size="icon-sm" aria-label={`Remove ${stop.label}`} onClick={() => update({ ...experience, stops: experience.stops.filter((item) => item.id !== stop.id) })}><Trash2 /></Button></li>)}</ol>
     </div>}
       </div>
       <footer className="grid gap-2 border-t bg-card p-3">

@@ -1,5 +1,5 @@
 import type * as PC from "playcanvas";
-import { constrainWalk, type Point2, type WalkWorld } from "@visita/shared-types";
+import { constrainWalk, syncWalkState, walkSceneStep, type Point2, type WalkScene, type WalkState, type WalkWorld } from "@visita/shared-types";
 
 // Walking, not flying: look anywhere, but movement stays on the level plane,
 // so eye height never drifts toward the floor or ceiling. Identical to the
@@ -14,8 +14,11 @@ interface PoseInternals {
 
 const damp = (damping: number, dt: number) => 1 - Math.pow(damping, dt * 1000);
 
-export function createWalkController(pc: typeof PC, limits: WalkWorld | Point2[] = []): PC.FlyController {
-  const world: WalkWorld = Array.isArray(limits) ? { walkable: limits, obstacles: [], bodyRadius: 0 } : limits;
+export function createWalkController(pc: typeof PC, limits: WalkScene | WalkWorld | Point2[] = [], onFloor?: (index: number) => void): PC.FlyController {
+  const scene: WalkScene | null = !Array.isArray(limits) && "floors" in limits ? limits : null;
+  const world: WalkWorld = Array.isArray(limits) ? { walkable: limits, obstacles: [], bodyRadius: 0 } : "floors" in limits ? limits.floors[0]!.world : limits;
+  let state: WalkState = { floor: 0, stairs: null };
+  let reported = -1;
   const offset = new pc.Vec3();
   const angles = new pc.Vec3();
   const forward = new pc.Vec3();
@@ -39,7 +42,18 @@ export function createWalkController(pc: typeof PC, limits: WalkWorld | Point2[]
       offset.add(right.mulScalar(moveX));
       self._targetPose.move(offset);
 
-      if (world.walkable.length >= 3) {
+      if (scene && scene.floors.some((f) => f.world.walkable.length >= 3)) {
+        // A tour stop or floor jump moves the camera directly; pick the floor up from there.
+        const p = self._targetPose.position;
+        state = syncWalkState(state, [p.x, p.y, p.z], scene);
+        const current: Point2 = [self._pose.position.x, self._pose.position.z];
+        const step = walkSceneStep(state, current, [p.x, p.z], scene);
+        state = step.state;
+        p.x = step.at[0];
+        p.z = step.at[1];
+        if (step.y !== null) p.y = step.y;
+        if (state.floor !== reported) { reported = state.floor; onFloor?.(state.floor); }
+      } else if (world.walkable.length >= 3) {
         const current: Point2 = [self._pose.position.x, self._pose.position.z];
         const target: Point2 = [self._targetPose.position.x, self._targetPose.position.z];
         const limited = constrainWalk(current, target, world);

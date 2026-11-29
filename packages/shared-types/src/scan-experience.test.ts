@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { constrainWalk, constrainWalkStep, emptyScanExperience, insideWalkable, normalizeScanPose, obstaclePoints, scanExperienceError, walkClearance } from "./scan-experience";
+import { constrainWalk, constrainWalkStep, emptyScanExperience, floorEntry, insideWalkable, normalizeScanPose, obstaclePoints, scanExperienceError, syncWalkState, walkClearance, walkScene, walkSceneStep, type WalkState } from "./scan-experience";
 
 const square: [number, number][] = [[0, 0], [4, 0], [4, 4], [0, 4]];
 
@@ -96,5 +96,72 @@ describe("obstacles and body radius", () => {
     experience.start.position = [1, 1.6, 1];
     expect(scanExperienceError(experience)).toBeNull();
     expect(scanExperienceError({ ...experience, bodyRadius: 2 })).toMatch(/body radius/i);
+  });
+});
+
+describe("floors and stairs", () => {
+  // Ground: a 6 × 6 room. Stairs along +Z from z = 1 to z = 4 at x = 1, rising
+  // to a mezzanine over the back half of the room (z 4–6) at 2.8 m.
+  const start = { position: [3, 1.5, 0.5] as [number, number, number], rotation: [0, 0, 0] as [number, number, number] };
+  const experience = {
+    ...emptyScanExperience(),
+    start,
+    floorY: 0,
+    bodyRadius: 0.2,
+    walkable: [[0, 0], [6, 0], [6, 6], [0, 6]] as [number, number][],
+    floors: [{ id: "mezz", name: "Mezzanine", floorY: 2.8, walkable: [[0, 4], [6, 4], [6, 6], [0, 6]] as [number, number][], obstacles: [] }],
+    // angle 180 makes local +Z point along world -Z; use 0 so "up" is +Z.
+    stairs: [{ id: "st", label: "Stairs", from: "ground", to: "mezz", center: [1, 2.5] as [number, number], size: [1, 3] as [number, number], angle: 0 }],
+  };
+  const scene = walkScene(experience);
+
+  const walkTo = (state: WalkState, from: [number, number], to: [number, number], steps = 200) => {
+    let at = from, y: number | null = null;
+    for (let i = 1; i <= steps; i++) {
+      const r = walkSceneStep(state, at, [from[0] + (to[0] - from[0]) * i / steps, from[1] + (to[1] - from[1]) * i / steps], scene);
+      state = r.state; at = r.at; y = r.y;
+    }
+    return { state, at, y };
+  };
+
+  it("validates a two-floor setup", () => {
+    expect(scanExperienceError(experience)).toBeNull();
+    expect(scanExperienceError({ ...experience, stairs: [{ ...experience.stairs[0]!, to: "nowhere" }] })).toMatch(/two different floors/);
+  });
+
+  it("walks up the stairs onto the mezzanine and rises with them", () => {
+    const up = walkTo({ floor: 0, stairs: null }, [1, 0.3], [1, 5]);
+    expect(up.state).toEqual({ floor: 1, stairs: null });
+    expect(up.y).toBeCloseTo(2.8 + 1.5, 5);
+    expect(up.at[1]).toBeGreaterThan(4);
+    const half = walkTo({ floor: 0, stairs: null }, [1, 0.3], [1, 2.5]);
+    expect(half.state.stairs).toBe("st");
+    expect(half.y!).toBeGreaterThan(1.5 + 1.2);
+    expect(half.y!).toBeLessThan(1.5 + 1.6);
+  });
+
+  it("keeps visitors off the side of the stairs on the ground floor", () => {
+    const side = walkTo({ floor: 0, stairs: null }, [3, 2.5], [0.2, 2.5]);
+    expect(side.state.stairs).toBeNull();
+    expect(side.at[0]).toBeGreaterThan(1.5);
+  });
+
+  it("walks back down and picks the floor up after a jump", () => {
+    const down = walkTo({ floor: 1, stairs: null }, [1, 5], [1, 0.3]);
+    expect(down.state).toEqual({ floor: 0, stairs: null });
+    expect(down.y).toBeCloseTo(1.5, 5);
+    expect(syncWalkState({ floor: 0, stairs: null }, [4, 4.3, 5], scene)).toEqual({ floor: 1, stairs: null });
+  });
+
+  it("lands a floor jump at the top of the stairs, facing away from them", () => {
+    const entry = floorEntry(experience, 1)!;
+    expect(entry.position[1]).toBeCloseTo(4.3, 5);
+    expect(entry.position[2]).toBeCloseTo(4.8, 5);
+    expect(Math.abs(entry.rotation[1])).toBeCloseTo(180, 5);
+    expect(floorEntry(experience, 0)).toEqual(start);
+  });
+
+  it("keeps single-floor scans at a fixed height", () => {
+    expect(walkSceneStep({ floor: 0, stairs: null }, [2, 2], [2.1, 2], walkScene({ ...experience, floors: [], stairs: [] })).y).toBeNull();
   });
 });
