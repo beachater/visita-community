@@ -1,5 +1,5 @@
 import type * as PC from "playcanvas";
-import { constrainWalkStep, type Point2 } from "@visita/shared-types";
+import { constrainWalk, type Point2, type WalkWorld } from "@visita/shared-types";
 
 // Walking, not flying: look anywhere, but movement stays on the level plane,
 // so eye height never drifts toward the floor or ceiling. Identical to the
@@ -14,7 +14,8 @@ interface PoseInternals {
 
 const damp = (damping: number, dt: number) => 1 - Math.pow(damping, dt * 1000);
 
-export function createWalkController(pc: typeof PC, walkable: Point2[] = []): PC.FlyController {
+export function createWalkController(pc: typeof PC, limits: WalkWorld | Point2[] = []): PC.FlyController {
+  const world: WalkWorld = Array.isArray(limits) ? { walkable: limits, obstacles: [], bodyRadius: 0 } : limits;
   const offset = new pc.Vec3();
   const angles = new pc.Vec3();
   const forward = new pc.Vec3();
@@ -38,10 +39,10 @@ export function createWalkController(pc: typeof PC, walkable: Point2[] = []): PC
       offset.add(right.mulScalar(moveX));
       self._targetPose.move(offset);
 
-      if (walkable.length >= 3) {
+      if (world.walkable.length >= 3) {
         const current: Point2 = [self._pose.position.x, self._pose.position.z];
         const target: Point2 = [self._targetPose.position.x, self._targetPose.position.z];
-        const limited = constrainWalkStep(current, target, walkable);
+        const limited = constrainWalk(current, target, world);
         self._targetPose.position.x = limited[0];
         self._targetPose.position.z = limited[1];
       }

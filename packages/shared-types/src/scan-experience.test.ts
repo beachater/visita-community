@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { constrainWalkStep, emptyScanExperience, insideWalkable, normalizeScanPose, scanExperienceError } from "./scan-experience";
+import { constrainWalk, constrainWalkStep, emptyScanExperience, insideWalkable, normalizeScanPose, obstaclePoints, scanExperienceError, walkClearance } from "./scan-experience";
 
 const square: [number, number][] = [[0, 0], [4, 0], [4, 4], [0, 4]];
 
@@ -39,5 +39,62 @@ describe("walkable area", () => {
   it("rejects a crossing boundary", () => {
     const experience = { ...emptyScanExperience(), walkable: [[0, 0], [4, 4], [0, 4], [4, 0]] as [number, number][], start: { position: [2, 1.6, 2] as [number, number, number], rotation: [0, 0, 0] as [number, number, number] } };
     expect(scanExperienceError(experience)).toMatch(/crosses itself/i);
+  });
+});
+
+describe("obstacles and body radius", () => {
+  const room: [number, number][] = [[0, 0], [6, 0], [6, 6], [0, 6]];
+  const table = { id: "t", kind: "box" as const, label: "Table", center: [3, 3] as [number, number], size: [1, 1] as [number, number], angle: 0, padding: 0 };
+  const walk = (from: [number, number], to: [number, number], world: Parameters<typeof constrainWalk>[2], steps = 60) => {
+    let at = from;
+    for (let i = 1; i <= steps; i++) at = constrainWalk(at, [from[0] + (to[0] - from[0]) * i / steps, from[1] + (to[1] - from[1]) * i / steps], world);
+    return at;
+  };
+
+  it("leaves older setups (no obstacles, no radius) unchanged", () => {
+    expect(constrainWalk([3.9, 2], [4.2, 2.3], { walkable: square, obstacles: [], bodyRadius: 0 })).toEqual([4, 2.3]);
+  });
+
+  it("stops the visitor short of a table, by the body radius", () => {
+    const world = { walkable: room, obstacles: [table], bodyRadius: 0.25 };
+    const [x] = walk([1, 3], [3, 3], world);
+    expect(x).toBeLessThanOrEqual(2.25 + 1e-6);
+    expect(x).toBeGreaterThan(2.2);
+    expect(walkClearance([3, 3], world)).toBeLessThan(0);
+  });
+
+  it("keeps the body radius from the walls and slides along them", () => {
+    const world = { walkable: room, obstacles: [], bodyRadius: 0.25 };
+    const [x, z] = walk([5, 1], [7, 3], world);
+    expect(x).toBeLessThanOrEqual(5.75 + 1e-6);
+    expect(z).toBeGreaterThan(2.5);
+  });
+
+  it("slides around a table instead of sticking to it", () => {
+    const world = { walkable: room, obstacles: [table], bodyRadius: 0.25 };
+    const [, z] = walk([1, 3.2], [5, 3.6], world, 120);
+    expect(z).toBeGreaterThan(3.4);
+  });
+
+  it("does not let a visitor cross a barrier line", () => {
+    const world = { walkable: room, obstacles: [{ id: "l", kind: "line" as const, label: "Glass", points: [[3, 0.5], [3, 5.5]] as [number, number][] }], bodyRadius: 0 };
+    const [x] = walk([1, 3], [5, 3], world);
+    expect(x).toBeLessThan(3);
+  });
+
+  it("lets a visitor who starts too close to a wall walk away from it", () => {
+    const world = { walkable: room, obstacles: [], bodyRadius: 0.25 };
+    expect(constrainWalk([0.05, 3], [0.15, 3], world)).toEqual([0.15, 3]);
+  });
+
+  it("rotates boxes and rejects a start inside an obstacle", () => {
+    const corners = obstaclePoints({ ...table, angle: 90, size: [2, 1] });
+    expect(corners[0]![0]).toBeCloseTo(3.5, 5);
+    expect(corners[0]![1]).toBeCloseTo(2, 5);
+    const experience = { ...emptyScanExperience(), walkable: room, obstacles: [table], start: { position: [3, 1.6, 3] as [number, number, number], rotation: [0, 0, 0] as [number, number, number] } };
+    expect(scanExperienceError(experience)).toMatch(/inside “Table”/);
+    experience.start.position = [1, 1.6, 1];
+    expect(scanExperienceError(experience)).toBeNull();
+    expect(scanExperienceError({ ...experience, bodyRadius: 2 })).toMatch(/body radius/i);
   });
 });

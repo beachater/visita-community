@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { ArrowDown, ArrowUp, CircleHelp, RotateCcw, Trash2 } from "lucide-react";
-import type { Json, Point2, ScanExperience, ScanPose, ScanStop } from "@visita/shared-types";
-import { emptyScanExperience, insideWalkable, parseScanExperience, scanExperienceError } from "@visita/shared-types";
+import { ArrowDown, ArrowUp, CircleHelp, Maximize2, Minimize2, RotateCcw, Trash2 } from "lucide-react";
+import type { Json, Point2, ScanExperience, ScanObstacle, ScanPose, ScanStop } from "@visita/shared-types";
+import { emptyScanExperience, parseScanExperience, scanExperienceError } from "@visita/shared-types";
 import { Button } from "@visita/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@visita/ui/dialog";
 import { Input } from "@visita/ui/input";
 import { Label } from "@visita/ui/label";
 import { CONSUMER_URL, supabase } from "@/lib/supabase";
 import { ScanPreview, type ScanPreviewHandle } from "./ScanPreview";
+import { useWalkEditor, WalkInspector, WalkToolbar, WalkViewBar } from "./walk-editor";
 
 export interface ScanDraft {
   id: string;
@@ -27,22 +28,11 @@ function readDraft(raw: Json): ScanExperience {
     start: value.start && typeof value.start === "object" ? value.start as ScanPose : null,
     walkable: Array.isArray(value.walkable) ? value.walkable as Point2[] : [],
     stops: Array.isArray(value.stops) ? value.stops as ScanStop[] : [],
+    obstacles: Array.isArray(value.obstacles) ? value.obstacles as ScanObstacle[] : [],
+    // New setups start with a 0.25 m body; older ones keep 0 until an admin changes it.
+    bodyRadius: typeof value.bodyRadius === "number" ? value.bodyRadius : Array.isArray(value.walkable) && value.walkable.length ? undefined : 0.25,
+    ...(typeof value.floorY === "number" ? { floorY: value.floorY } : {}),
   };
-}
-
-function BoundaryPlan({ points, position }: { points: Point2[]; position: Point2 | null }) {
-  const all = position ? [...points, position] : points;
-  if (!all.length) return null;
-  const xs = all.map((p) => p[0]);
-  const zs = all.map((p) => p[1]);
-  const minX = Math.min(...xs) - 1, maxX = Math.max(...xs) + 1;
-  const minZ = Math.min(...zs) - 1, maxZ = Math.max(...zs) + 1;
-  return <svg viewBox={`${minX} ${minZ} ${Math.max(2, maxX - minX)} ${Math.max(2, maxZ - minZ)}`} className="h-48 w-full rounded-lg border bg-slate-950" aria-label="Top-down walkable area and camera position">
-    {points.length >= 3 && <polygon points={points.map((p) => p.join(",")).join(" ")} fill="rgba(39,174,126,.22)" stroke="#4ade80" strokeWidth=".04" />}
-    {points.length === 2 && <polyline points={points.map((p) => p.join(",")).join(" ")} fill="none" stroke="#4ade80" strokeWidth=".04" />}
-    {points.map(([x, z], i) => <circle key={i} cx={x} cy={z} r=".09" fill="#4ade80" />)}
-    {position && <circle cx={position[0]} cy={position[1]} r=".12" fill="#fbbf24" />}
-  </svg>;
 }
 
 export function ScanSetup({ scan, onPublished, onCancel }: { scan: ScanDraft; onPublished: () => void; onCancel?: () => void }) {
@@ -53,13 +43,13 @@ export function ScanSetup({ scan, onPublished, onCancel }: { scan: ScanDraft; on
   const [current, setCurrent] = useState<ScanPose | null>(null);
   const [label, setLabel] = useState("");
   const [jumpPosition, setJumpPosition] = useState<[string, string, string]>(["0", "0.8", "2.4"]);
-  const [testBoundary, setTestBoundary] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [previewReady, setPreviewReady] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [step, setStep] = useState(0);
-  useEffect(() => { setExperience(readDraft(scan.experience)); setDirty(false); setTestBoundary(false); setPreviewReady(false); setError(null); setStep(0); }, [scan.id, scan.experience]);
+  useEffect(() => { setExperience(readDraft(scan.experience)); setDirty(false); setPreviewReady(false); setError(null); setStep(0); }, [scan.id, scan.experience]);
 
   const update = (next: ScanExperience) => { setExperience(next); setDirty(true); setError(null); };
   const pose = () => viewer.current?.pose() ?? null;
@@ -110,7 +100,7 @@ export function ScanSetup({ scan, onPublished, onCancel }: { scan: ScanDraft; on
     const at = pose(); if (!at) return;
     const corner: Point2 = [at.position[0], at.position[2]];
     if (experience.walkable.some((p) => Math.hypot(p[0] - corner[0], p[1] - corner[1]) < 0.15)) return setError("Move farther from the previous corner.");
-    update({ ...experience, walkable: [...experience.walkable, corner] });
+    editor.commit({ ...experience, walkable: [...experience.walkable, corner] });
     viewer.current?.focus();
   };
   const addStop = () => {
@@ -131,25 +121,39 @@ export function ScanSetup({ scan, onPublished, onCancel }: { scan: ScanDraft; on
     update({ ...experience, stops });
   };
   const src = `${CONSUMER_URL}/assets/${scan.splat_key}`;
-  const pos = current ? [current.position[0], current.position[2]] as Point2 : null;
+  const editor = useWalkEditor({ experience, update, viewer, current, active: step === 2 });
+  const drawing = step === 2;
+  const testBoundary = drawing && editor.tool === "test";
+  useEffect(() => {
+    if (!expanded) return;
+    const close = (e: KeyboardEvent) => { if (e.key === "Escape" && e.shiftKey) setExpanded(false); };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [expanded]);
 
-  return <section className="grid min-w-0 gap-4" aria-labelledby="setup-h">
+  const tall = expanded ? "xl:h-[calc(100dvh-7rem)]" : "xl:h-[calc(100dvh-16rem)]";
+  return <section className={expanded ? "fixed inset-0 z-50 grid min-w-0 content-start gap-4 overflow-y-auto bg-background p-4" : "grid min-w-0 gap-4"} aria-labelledby="setup-h">
     <header className="flex flex-wrap items-start justify-between gap-3">
       <div><h3 id="setup-h" className="text-xl font-semibold">{editingPublished ? hasSavedSetup ? "Edit published" : "Set up existing" : "Set up"} scan v{scan.version}</h3><p className="text-sm text-muted-foreground">{editingPublished ? "Adjust the walkthrough for this scan. Visitors keep seeing the current setup until you save." : "Prepare the entrance, safe walking area, and optional guided stops before this scan goes live."}</p></div>
+      <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => setExpanded(!expanded)}>{expanded ? <><Minimize2 /> Exit full screen</> : <><Maximize2 /> Full screen</>}</Button>
       <Dialog><DialogTrigger asChild><Button variant="outline"><CircleHelp /> How to set up a scan</Button></DialogTrigger>
         <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-2xl"><DialogHeader><DialogTitle>Walkthrough setup guide</DialogTitle><DialogDescription>Use the large preview as if you were walking through the cafe. Your changes stay in a draft until you publish.</DialogDescription></DialogHeader>
           <ol className="grid gap-3 text-sm leading-relaxed">
             <li><strong>1. Face the scan correctly.</strong> Adjust orientation only if the room appears tilted or upside down. Most current exports use X = 180°. Do this first because changing orientation clears saved positions.</li>
             <li><strong>2. Choose the entrance.</strong> Click inside the preview, drag to look, and use W/A/S/D to walk. W moves in the direction you face, A moves left. Q/E changes camera height; Shift walks faster. Press “Set start here” when the view feels right.</li>
-            <li><strong>3. Draw the safe area.</strong> Walk to each corner of a safe path and add them in order around its edge. Keep corners inside walls and away from empty space. Turn on the walking limit and try crossing every edge. This outline covers one flat floor and does not stop visitors at tables or walls inside it.</li>
+            <li><strong>3. Draw the walking area.</strong> Set the floor height until the drawn lines sit on the real floor. With the Boundary tool (B), click the floor at each corner of the room, in order; click the first corner to finish. Then mark what visitors must not walk through: a No-go box (R, drag) for tables and counters, a No-go shape (P) for odd shapes, and a Barrier line (L) for glass, railings or counter fronts. Top-down gives exact shapes; 3D shows whether they sit on the furniture. Select (V) to drag points or whole shapes, click an edge of the selection to add a point, Delete to remove, Ctrl+Z to undo. Set the body radius, then Test walk (T) and try to walk into everything.</li>
             <li><strong>4. Add stops if useful.</strong> Face a feature such as the counter, name it, then add the stop. The visitor will see these in the order shown. You can reorder or remove them.</li>
             <li><strong>5. Save and test.</strong> {editingPublished ? "Saving updates the visitor walkthrough immediately. The scan file stays the same." : "Save as often as you like. Publishing switches the cafe to this scan and setup together."}</li>
           </ol>
-        </DialogContent></Dialog>
+        </DialogContent></Dialog></div>
     </header>
     <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(22rem,27rem)] xl:items-start">
-    <div className="grid min-w-0 gap-3 xl:sticky xl:top-4 xl:h-[calc(100dvh-16rem)] xl:min-h-[28rem] xl:grid-rows-[minmax(0,1fr)_auto]">
-      <ScanPreview key={scan.id} ref={viewer} src={src} rotation={experience.rotation} walkable={experience.walkable} testBoundary={testBoundary} onPose={setCurrent} onReady={() => setPreviewReady(true)} />
+    <div className={`grid min-w-0 gap-3 xl:sticky xl:top-4 ${tall} xl:min-h-[28rem] xl:grid-rows-[minmax(0,1fr)_auto]`}>
+      <div className="relative min-h-0">
+        <ScanPreview key={scan.id} ref={viewer} src={src} rotation={experience.rotation} world={editor.world} testBoundary={testBoundary} onPose={setCurrent} onReady={() => setPreviewReady(true)}
+          mode={drawing ? editor.mode : "walk"} floorY={editor.floorY} sliceHeight={editor.sliceHeight} overlay={editor.overlay} onFloorPointer={editor.onFloorPointer} onFloorClick={editor.onFloorClick} />
+        {drawing && previewReady && <><WalkToolbar editor={editor} /><WalkViewBar editor={editor} /></>}
+      </div>
       <div className="grid gap-2 rounded-card border bg-card p-3 shadow-card">
         <p className="text-xs text-muted-foreground">Click the viewer to move · Drag to look · W/A/S/D walk · Q/E height · Shift faster</p>
         {current && <p className="text-xs text-muted-foreground">Current position: {current.position.map((n) => n.toFixed(2)).join(", ")} · Facing: {current.rotation.map((n) => n.toFixed(0)).join(", ")}</p>}
@@ -160,9 +164,9 @@ export function ScanSetup({ scan, onPublished, onCancel }: { scan: ScanDraft; on
         </div></details>
       </div>
     </div>
-    <div className="flex min-w-0 flex-col rounded-card border bg-card shadow-card xl:h-[calc(100dvh-16rem)] xl:min-h-[28rem]">
+    <div className={`flex min-w-0 flex-col rounded-card border bg-card shadow-card ${tall} xl:min-h-[28rem]`}>
       <nav aria-label="Scan setup steps" className="grid grid-cols-2 gap-2 border-b p-3">
-        {["1 · Orientation", "2 · Entrance", "3 · Safe area", "4 · Tour stops"].map((name, index) => <Button key={name} size="sm" variant={step === index ? "default" : "outline"} onClick={() => setStep(index)} aria-current={step === index ? "step" : undefined}>{name}</Button>)}
+        {["1 · Orientation", "2 · Entrance", "3 · Walking area", "4 · Tour stops"].map((name, index) => <Button key={name} size="sm" variant={step === index ? "default" : "outline"} onClick={() => setStep(index)} aria-current={step === index ? "step" : undefined}>{name}</Button>)}
       </nav>
       <div className="grid min-h-0 content-start gap-4 overflow-y-auto p-4 xl:flex-1">
 
@@ -179,18 +183,11 @@ export function ScanSetup({ scan, onPublished, onCancel }: { scan: ScanDraft; on
       <p className="text-sm leading-relaxed text-muted-foreground">Click inside the preview, then walk to a welcoming spot near the entrance. Drag until you are facing into the cafe. The position and direction you save here become the first view for every visitor.</p>
       <div className="flex flex-wrap gap-2"><Button onClick={captureStart} disabled={!previewReady}>Set start here</Button>{experience.start && <Button variant="outline" onClick={() => viewer.current?.goTo(experience.start!)}><RotateCcw /> Preview saved start</Button>}</div>
       {experience.start ? <p className="text-sm text-success">Entrance view saved. You can reposition and set it again.</p> : <p className="text-sm text-muted-foreground">No entrance view saved yet.</p>}
-      <Button className="w-fit" variant="outline" onClick={() => setStep(2)}>Next: safe walking area</Button>
+      <Button className="w-fit" variant="outline" onClick={() => setStep(2)}>Next: walking area</Button>
     </div>}
 
     {step === 2 && <div className="grid gap-4">
-      <h4 className="text-lg font-semibold">Keep visitors inside the cafe</h4>
-      <p className="text-sm leading-relaxed text-muted-foreground">Walk around the edge of the space visitors can safely explore. At each turn, select “Add corner here.” Add corners in order around the perimeter; the last one connects back to the first. Keep the outline a little inside walls and away from empty space.</p>
-      <p className="text-sm leading-relaxed text-muted-foreground">This is one flat walking area. It cannot block tables, interior walls, stairs, or other floors. Draw around those areas conservatively.</p>
-      <div className="flex flex-wrap gap-2"><Button onClick={captureCorner} disabled={!previewReady}>Add corner here</Button><Button variant="outline" disabled={!experience.walkable.length} onClick={() => update({ ...experience, walkable: experience.walkable.slice(0, -1) })}>Undo last</Button><Button variant="ghost" disabled={!experience.walkable.length} onClick={() => update({ ...experience, walkable: [] })}>Clear area</Button></div>
-      <BoundaryPlan points={experience.walkable} position={pos} />
-      <p className="text-sm">{experience.walkable.length} corners{pos && experience.walkable.length >= 3 ? ` · Your camera is ${insideWalkable(pos, experience.walkable) ? "inside" : "outside"} the area` : ""}</p>
-      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={testBoundary} disabled={experience.walkable.length < 3} onChange={(e) => setTestBoundary(e.target.checked)} /> Test the walking limit in the preview</label>
-      <p className="text-xs text-muted-foreground">When enabled, try walking through every edge. If a boundary is too wide, undo or clear it and place the corners farther inside the cafe.</p>
+      <WalkInspector editor={editor} experience={experience} onAddCornerAtCamera={captureCorner} previewReady={previewReady} />
       <Button className="w-fit" variant="outline" onClick={() => setStep(3)}>Next: tour stops</Button>
     </div>}
 

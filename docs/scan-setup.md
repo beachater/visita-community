@@ -25,9 +25,19 @@ screens, the viewer appears above the controls.
    Changing orientation clears positions and the boundary so they cannot be
    published against the wrong transform.
 4. Choose an eye-height entrance view and select **Set start here**.
-5. Walk the safe perimeter and choose **Add corner here** in order. The closed
-   outline should be inside the room and clear of voids. Enable **Test walking
-   limit** and try to move through every edge.
+5. Open **3 · Walking area** (use **Full screen** for room to work). Set the
+   floor height until the drawn lines sit on the real floor in 3D. With the
+   Boundary tool (B) click each corner of the room in order; click the first
+   corner to finish (**Add corner at camera** still works). Mark what visitors
+   must not walk through: No-go box (R, drag) for tables and counters, No-go
+   shape (P) for odd shapes, Barrier line (L) for glass, railings and counter
+   fronts. **Top-down** looks straight down at a slice of the floor (lower the
+   slice if the ceiling covers it); **3D on the floor** shows whether shapes sit
+   on the furniture. Select (V) drags points and shapes, clicking an edge of the
+   selection adds a point, Delete removes, Ctrl+Z undoes; the inspector takes
+   exact sizes, positions, rotation and padding. Set the visitor body radius
+   (0.25 m suits most rooms), then Test walk (T) and try to walk into
+   everything.
 6. Optionally name stops and capture each view. Reorder them to define the
    visitor's Previous / Next sequence. Stops use the entrance eye height.
 7. Save the draft while working. After testing, publish. Publication switches
@@ -39,9 +49,10 @@ screens, the viewer appears above the controls.
    captured again before saving. Existing live scans without a setup keep their
    previous starting view and free movement.
 
-The current walkable area is a **single, flat polygon**. It prevents visitors
-from leaving its outline; it does not model tables, walls inside the outline,
-stairs, or multiple floors. Place the outline conservatively. Generated voxel
+The walking area is one flat floor: an outline, no-go areas and barrier lines
+inside it, and a body radius that keeps visitors that far from all of them.
+Scans set up before obstacles existed keep a radius of 0 until an admin sets
+one. Multiple floors and stairs are the next step. Place the outline conservatively. Generated voxel
 collision and automatic preview creation are later enhancements and will need
 processing outside the Cloudflare upload Worker.
 

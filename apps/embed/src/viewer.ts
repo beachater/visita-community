@@ -1,6 +1,6 @@
 import type * as PC from "playcanvas";
 import type { CameraControls } from "playcanvas/scripts/esm/camera-controls.mjs";
-import { normalizeScanPose, type ScanExperience } from "@visita/shared-types";
+import { normalizeScanPose, walkWorld, type ScanExperience } from "@visita/shared-types";
 import { createWalkController } from "@visita/splat/walk-controller";
 
 // The embed's PlayCanvas viewer: the consumer walkthrough's bundled-SOG path
@@ -85,7 +85,7 @@ export function startViewer({ canvas, src, previewSrc, experience, maxPixelRatio
     const controls = camera.script!.create(Controls) as unknown as CameraControls;
     // Walk at eye height, like the walkthrough on visita.today: joystick on the
     // left half of a touch screen, drag to look on the right; WASD + drag on desktop.
-    (controls as unknown as { _flyController: PC.FlyController })._flyController = createWalkController(pc, experience?.walkable);
+    (controls as unknown as { _flyController: PC.FlyController })._flyController = createWalkController(pc, walkWorld(experience));
     controls.enableOrbit = false;
     controls.enableFly = true;
     controls.enablePan = false;
