@@ -8,6 +8,9 @@
 /* Shared map alignment and a larger responsive inset for the account capsule. */
 :root {
   --map-overlay-inset: 1.5rem;
+  /* Computer map home: the list/details card and the logo + nav pill above
+     it share this width so their edges line up. */
+  --rail-w: 25.5rem;
   --map-account-inset: clamp(3rem, 8vw, 9rem);
 }
 
@@ -131,10 +134,12 @@
   /* Computer home: the header is one floating bar 16 px from the edges, and
      the privacy notice is a compact card beside the list card. */
   .map-home-header { padding-left: 1rem; padding-right: 1rem; }
+  /* Logo + nav pill exactly as wide as the card below it. */
+  .map-home-header .header-brand { width: var(--rail-w); justify-content: space-between; gap: 0.75rem; padding-left: 1rem; }
   body:has(.map-home) #consent-banner {
-    left: 24rem;
+    left: calc(var(--rail-w) + 2rem);
     right: auto;
-    width: min(27.5rem, calc(100vw - 25rem));
+    width: min(27.5rem, calc(100vw - var(--rail-w) - 3rem));
     padding: 0;
     padding-bottom: 1rem !important;
   }
@@ -233,3 +238,18 @@
 @keyframes splat-breathe { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
 .splat-loader-breathe { animation: splat-breathe 1.6s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .splat-loader-breathe { animation: none; } }
+
+@media (min-width: 1024px) {
+  :root { --rail-w: 28.5rem; }
+  .map-home-header .header-brand { padding-left: 1.25rem; gap: 1.5rem; }
+}
+/* 768–1023 px: tighter nav links so the pill fits the narrower card. */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .map-home-header .header-brand nav a { padding-inline: 0.5rem; }
+}
+/* Signed out on a computer the account area is one button, so it floats on
+   its own instead of sitting in a white bar. Phones keep the bar: it also
+   holds the menu button. */
+@media (min-width: 768px) {
+  .account-chip:has([data-sign-in]) { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; padding: 0; }
+}

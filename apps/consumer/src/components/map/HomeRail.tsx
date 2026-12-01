@@ -39,7 +39,7 @@ interface Props {
 const COLLAPSED_KEY = "visita:list-collapsed";
 const chip = "inline-flex h-10 items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium transition-colors hover:bg-accent";
 const chipOn = "border-foreground bg-foreground text-white hover:bg-foreground";
-const card = "surface-raised pointer-events-auto absolute top-24 left-4 z-20 w-[22rem] lg:w-[26.25rem]";
+const card = "surface-raised pointer-events-auto absolute top-24 left-4 z-20 w-[var(--rail-w)]";
 const roundButton = "grid size-10 shrink-0 place-items-center rounded-full bg-muted hover:bg-accent";
 
 function readCollapsed(): boolean {

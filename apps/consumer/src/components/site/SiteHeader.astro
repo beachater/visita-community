@@ -20,7 +20,7 @@ const { map = false } = Astro.props;
      them. map: floats over the full-screen map; other pages: sticks to the top. -->
 <header class={cn("pointer-events-none z-40", map ? "map-home-header absolute inset-x-0 top-0" : "site-header sticky top-0 px-3 md:px-4")} style={`padding-top: calc(env(safe-area-inset-top, 0px) + ${map ? "1rem" : "0.75rem"})`}>
   <div class="pointer-events-auto mx-auto flex h-12 max-w-none items-center gap-4 md:h-16">
-    <div class="flex items-center gap-6 md:surface-raised md:h-16 md:rounded-full md:pr-2.5 md:pl-6">
+    <div class="header-brand flex items-center gap-6 md:surface-raised md:h-16 md:rounded-full md:pr-2.5 md:pl-6">
       <a href="/" class="surface-raised flex h-11 shrink-0 items-center rounded-full px-4 md:h-auto md:px-0 md:[background:none] md:shadow-none md:backdrop-blur-none" aria-label="Visita home">
         <img src="/brand/visita-logo.svg" alt="Visita" class="h-6 w-auto md:h-8" />
       </a>
@@ -45,9 +45,9 @@ const { map = false } = Astro.props;
       </nav>
     </div>
 
-    <div class="surface-raised ml-auto flex h-11 items-center gap-1 rounded-full px-1 md:h-16 md:gap-2 md:px-2.5">
+    <div class="account-chip surface-raised ml-auto flex h-11 items-center gap-1 rounded-full px-1 md:h-16 md:gap-2 md:px-2.5">
       <AccountMenu server:defer next={here}>
-        <a slot="fallback" href={loginHref(here)} class={cn(buttonVariants({ variant: "default", size: "sm" }), "rounded-full md:h-11 md:px-5")}>Sign in</a>
+        <a slot="fallback" data-sign-in href={loginHref(here)} class={cn(buttonVariants({ variant: "default", size: "sm" }), "rounded-full md:h-12 md:px-6 md:text-base md:shadow-float")}>Sign in</a>
       </AccountMenu>
       <button
         type="button"

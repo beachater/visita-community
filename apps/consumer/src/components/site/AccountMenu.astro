@@ -34,6 +34,6 @@ const initial = label.trim().charAt(0).toUpperCase() || "?";
       <span class="hidden max-w-[10rem] truncate sm:inline">{name ?? "Account"}</span>
     </a>
   ) : (
-    <a href={loginHref(next)} class={cn(buttonVariants({ variant: "default", size: "sm" }))}>Sign in</a>
+    <a data-sign-in href={loginHref(next)} class={cn(buttonVariants({ variant: "default", size: "sm" }), "rounded-full md:h-12 md:px-6 md:text-base md:shadow-float")}>Sign in</a>
   )
 }

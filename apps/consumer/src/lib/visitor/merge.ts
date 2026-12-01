@@ -16,8 +16,19 @@ export function savedToUpload(device: string[], account: string[]): string[] {
  * `.0`, `.1`…). A hint only, so signed-out visitors skip the account request;
  * the server still checks the session.
  */
-export function hasAuthCookie(cookie: string): boolean {
-  return /(?:^|;\s*)sb-[^=;]+-auth-token(?:\.\d+)?=/.test(cookie);
+export function hasAuthCookie(cookie: string, ref?: string): boolean {
+  const name = ref ? ref.replace(/[^a-z0-9-]/gi, "") : "[^=;]+";
+  return new RegExp(`(?:^|;\\s*)sb-${name}-auth-token(?:\\.\\d+)?=`).test(cookie);
+}
+
+/** Supabase's cookie prefix for a project URL: the host's first label. */
+export function authCookieRef(supabaseUrl: string | undefined): string | undefined {
+  if (!supabaseUrl) return undefined;
+  try {
+    return new URL(supabaseUrl).hostname.split(".")[0] || undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /**
