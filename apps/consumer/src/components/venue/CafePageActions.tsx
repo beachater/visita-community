@@ -18,10 +18,9 @@ interface Props {
 const round = "grid size-13 place-items-center rounded-full bg-accent text-primary transition-colors group-hover:bg-mist/60";
 const item = "group grid min-w-0 justify-items-center gap-1.5 text-xs font-medium";
 
-export function CafePageActions({ slug, name, directionsHref, hasMenu }: Props) {
-  const saved = useStore($saved).includes(slug);
+/** Share the cafe page, or copy its link where sharing isn't available. */
+export function useShareCafe(slug: string, name: string) {
   const [shared, setShared] = useState(false);
-
   const share = async () => {
     const url = `${location.origin}/cafe/${slug}`;
     try {
@@ -35,6 +34,12 @@ export function CafePageActions({ slug, name, directionsHref, hasMenu }: Props) 
       /* Share sheet dismissed. */
     }
   };
+  return { share, shared };
+}
+
+export function CafePageActions({ slug, name, directionsHref, hasMenu }: Props) {
+  const saved = useStore($saved).includes(slug);
+  const { share, shared } = useShareCafe(slug, name);
 
   const links: { label: string; icon: LucideIcon; href: string; external?: boolean }[] = [];
   if (directionsHref) links.push({ label: "Directions", icon: Navigation, href: directionsHref, external: true });

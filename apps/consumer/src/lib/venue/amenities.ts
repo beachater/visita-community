@@ -12,6 +12,36 @@ export interface AmenityRow {
   text: string;
   /** Compact text for the three-stat strip: "9 outlets". */
   short: string;
+  /** Colour group on the visitor site. */
+  category: AmenityCategory;
+}
+
+/**
+ * "Good to know" colour groups (approved 2026-12-01), in display order. Set
+ * per amenity by admins (amenity_definitions.category).
+ */
+export const AMENITY_CATEGORIES = ["work", "comfort", "paying"] as const;
+export type AmenityCategory = (typeof AMENITY_CATEGORIES)[number];
+
+/** Until the column is set everywhere, the built-in amenities fall back by key. */
+const DEFAULT_CATEGORY: Record<string, AmenityCategory> = {
+  wifi: "work",
+  power_outlets: "work",
+  time_limit: "work",
+  payment_methods: "paying",
+  min_spend: "paying",
+  parking: "paying",
+};
+
+export function amenityCategory(def: Pick<AmenityDefinition, "key"> & { category?: string | null }): AmenityCategory {
+  const stored = def.category as AmenityCategory | undefined;
+  if (stored && AMENITY_CATEGORIES.includes(stored)) return stored;
+  return DEFAULT_CATEGORY[def.key] ?? "comfort";
+}
+
+/** Rows split into their colour groups, in group order; empty groups left out. */
+export function groupRows(rows: AmenityRow[]): { category: AmenityCategory; rows: AmenityRow[] }[] {
+  return AMENITY_CATEGORIES.map((category) => ({ category, rows: rows.filter((r) => r.category === category) })).filter((g) => g.rows.length > 0);
 }
 
 const SHORT_MAX = 12;
@@ -67,7 +97,7 @@ function rows(
     const text = amenityText(def, entry);
     if (!text) continue;
     const short = amenityShortText(def, entry) ?? text;
-    out.push({ row: { key: def.key, label: def.label, icon: def.icon, text, short }, order: order(def) });
+    out.push({ row: { key: def.key, label: def.label, icon: def.icon, text, short, category: amenityCategory(def) }, order: order(def) });
   }
   return out.sort((a, b) => a.order - b.order).map((o) => o.row);
 }

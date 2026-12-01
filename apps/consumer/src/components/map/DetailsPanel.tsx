@@ -3,7 +3,9 @@ import type { AmenityDefinition } from "@visita/shared-types";
 import { Button } from "@visita/ui/button";
 import { cn } from "@visita/ui/utils";
 import { cardActions, type MapVenue } from "@/lib/discovery/venues";
-import { CafeActions, CafeDetails } from "../venue/CafeDetails";
+import { CafeDetails } from "../venue/CafeDetails";
+import { MenuList } from "../venue/MenuSheet";
+import { ReviewsPanel } from "../reviews/WalkthroughReviews";
 
 // On a computer, clicking a cafe on the map opens its full details on the
 // left (BEA-14 idea 3) instead of the small pin card, so visitors can check
@@ -18,7 +20,6 @@ interface Props {
   onWalkthrough: () => void;
   onDirections: () => void;
   onDemand: () => void;
-  onOpenReviews: () => void;
   onOpenMenu: () => void;
   demanded: boolean;
   demandPending: boolean;
@@ -32,7 +33,7 @@ export const STEP_INSIDE_CLASS = "bg-verified text-verified-foreground font-bold
 /** Back here after signing in from "Help keep this accurate". */
 export const mapReturnPath = (slug: string) => `${location.pathname}?${new URLSearchParams({ cafe: slug, check: "1" })}`;
 
-export function DetailsPanel({ venue, definitions, distance, onClose, onWalkthrough, onDirections, onDemand, onOpenReviews, onOpenMenu, demanded, demandPending, rail = false }: Props) {
+export function DetailsPanel({ venue, definitions, distance, onClose, onWalkthrough, onDirections, onDemand, onOpenMenu, demanded, demandPending, rail = false }: Props) {
   const actions = cardActions(venue);
   const primary = actions.includes("walkthrough") ? (
     // The room is the reason to be here: a navy preview card carrying the one amber action.
@@ -66,7 +67,15 @@ export function DetailsPanel({ venue, definitions, distance, onClose, onWalkthro
         onOpenMenu={onOpenMenu}
         accuracyReturnPath={mapReturnPath(venue.slug)}
         fullPageHref={`/cafe/${venue.slug}`}
-        actions={<CafeActions primary={primary} onDirections={actions.includes("directions") ? onDirections : null} onReviews={onOpenReviews} onMenu={venue.menu.length > 0 ? onOpenMenu : null} saveSlug={venue.slug} />}
+        // Approved 2026-12-01: directions and Save beside the name, then the
+        // room, then Info / Reviews / Menu tabs.
+        onDirections={actions.includes("directions") ? onDirections : null}
+        saveSlug={venue.slug}
+        actions={primary}
+        tabs={{
+          reviews: (active) => <ReviewsPanel slug={venue.slug} cafeName={venue.name} active={active} />,
+          menu: venue.menu.length > 0 ? <MenuList menu={venue.menu} /> : null,
+        }}
       />
     </aside>
   );

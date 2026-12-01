@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useStore } from "@nanostores/react";
-import { Armchair, ArrowRight, BadgeCheck, Car, CreditCard, Heart, Info, LocateFixed, MapPin, MessageSquare, Navigation, Plug, Snowflake, Users, UtensilsCrossed, Wifi, X, type LucideIcon } from "lucide-react";
+import { ArrowRight, BadgeCheck, Heart, Info, LocateFixed, MapPin, MessageSquare, Navigation, Star, UtensilsCrossed, X, type LucideIcon } from "lucide-react";
 import type { AmenityDefinition, MenuItem, VenueAmenities, WeeklyHours } from "@visita/shared-types";
-import { amenityIcon } from "@visita/ui/amenity-icon";
 import { Button } from "@visita/ui/button";
 import { cn } from "@visita/ui/utils";
 import { amenityRows } from "@/lib/venue/amenities";
@@ -11,6 +10,7 @@ import { formatPhp, scanDate } from "@/lib/venue/scan";
 import { $saved, toggleSaved } from "@/lib/visitor/stores";
 import { AccuracyCheck } from "./AccuracyCheck";
 import { EventList } from "./EventList";
+import { FactGroups } from "./FactGroups";
 import { OccupancyPill } from "./OccupancyPill";
 
 // A cafe's details in the approved order (BEA-14 idea 3), shared by the
@@ -54,6 +54,68 @@ interface Props {
   accuracyReturnPath: string;
   /** Link to the cafe's own page; omitted where you're already on it. */
   fullPageHref?: string | null;
+  /** A round directions button beside the name (computer map panel). */
+  onDirections?: (() => void) | null;
+  /** A round Save button beside the name, next to directions. */
+  saveSlug?: string;
+  /**
+   * Info, Reviews and Menu as tabs under the actions (computer map panel),
+   * instead of one long column. Reviews load when their tab opens.
+   */
+  tabs?: { reviews: (active: boolean) => ReactNode; menu: ReactNode | null };
+}
+
+export type DetailsTab = "info" | "reviews" | "menu";
+
+/** The Info / Reviews / Menu switch, shared look with the cafe page's. */
+export function DetailTabs({ value, onChange, hasMenu, tone = "light" }: { value: DetailsTab; onChange: (t: DetailsTab) => void; hasMenu: boolean; tone?: "dark" | "light" }) {
+  const dark = tone === "dark";
+  const items: { id: DetailsTab; label: string; icon: LucideIcon }[] = [
+    { id: "info", label: "Info", icon: Info },
+    { id: "reviews", label: "Reviews", icon: Star },
+    ...(hasMenu ? [{ id: "menu" as const, label: "Menu", icon: UtensilsCrossed }] : []),
+  ];
+  return (
+    <div role="tablist" aria-label="Cafe details" className={cn("flex gap-1 rounded-full p-1", dark ? "bg-white/10" : "bg-card ring-1 ring-accent")}>
+      {items.map(({ id, label, icon: Icon }) => (
+        <button
+          key={id}
+          type="button"
+          role="tab"
+          aria-selected={value === id}
+          onClick={() => onChange(id)}
+          className={cn(
+            "inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full text-sm font-semibold transition-colors",
+            value === id ? (dark ? "bg-cloud text-navy" : "bg-foreground text-white") : dark ? "hover:bg-white/10" : "hover:bg-muted",
+          )}
+        >
+          <Icon className="size-4" aria-hidden="true" /> {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Round Save toggle, for beside a name. */
+export function SaveBeside({ slug }: { slug: string }) {
+  const saved = useStore($saved).includes(slug);
+  return (
+    <button type="button" onClick={() => toggleSaved(slug)} aria-pressed={saved} aria-label={saved ? "Saved" : "Save"} className="grid size-11 place-items-center rounded-full bg-accent text-primary transition-colors hover:bg-mist/60">
+      <Heart className={cn("size-[1.125rem]", saved && "fill-current")} aria-hidden="true" />
+    </button>
+  );
+}
+
+/** Round directions button with the distance under it, for beside a name. */
+export function DirectionsBeside({ onClick, distance }: { onClick: () => void; distance: string | null }) {
+  return (
+    <button type="button" onClick={onClick} className="group grid shrink-0 justify-items-center gap-0.5 text-[0.6875rem] font-semibold text-primary" aria-label={distance ? `Directions, ${distance}` : "Directions"}>
+      <span className="grid size-11 place-items-center rounded-full bg-primary text-primary-foreground shadow-[0_10px_22px_-12px_rgba(24,95,165,0.8)] transition-colors group-hover:bg-primary/90">
+        <Navigation className="size-[1.125rem]" aria-hidden="true" />
+      </span>
+      {distance && <span aria-hidden="true">{distance.replace(/ away$/, "")}</span>}
+    </button>
+  );
 }
 
 const MENU_PREVIEW = 4;
@@ -87,7 +149,9 @@ export function useMinuteClock(): Date {
   return now;
 }
 
-export function CafeDetails({ cafe, definitions, tone, showName = true, onClose, distance, onRequestDistance, actions, onOpenMenu, accuracyReturnPath, fullPageHref }: Props) {
+export function CafeDetails({ cafe, definitions, tone, showName = true, onClose, distance, onRequestDistance, actions, onOpenMenu, accuracyReturnPath, fullPageHref, onDirections, saveSlug, tabs }: Props) {
+  const [tab, setTab] = useState<DetailsTab>("info");
+  useEffect(() => setTab("info"), [cafe.id]);
   const t = TONE[tone];
   const dark = tone === "dark";
   const now = useMinuteClock();
@@ -110,6 +174,12 @@ export function CafeDetails({ cafe, definitions, tone, showName = true, onClose,
         {showName && (
           <div className="flex items-start justify-between gap-3">
             <h2 className={cn("font-display text-[1.75rem] leading-[1.1]", dark && "text-white")}>{cafe.name}</h2>
+            {(onDirections || saveSlug) && (
+              <div className="ml-auto flex shrink-0 items-start gap-2">
+                {saveSlug && <SaveBeside slug={saveSlug} />}
+                {onDirections && <DirectionsBeside onClick={onDirections} distance={distance} />}
+              </div>
+            )}
             {onClose && (
               <Button variant="ghost" size="icon-sm" className={cn("-mr-1 shrink-0 rounded-full", dark ? "hover:bg-white/10" : "bg-muted")} aria-label="Close" onClick={onClose}>
                 <X className="size-4" />
@@ -166,6 +236,13 @@ export function CafeDetails({ cafe, definitions, tone, showName = true, onClose,
       {/* 2. What can I do? (On the map this starts with the 3D view.) */}
       <div>{actions}</div>
 
+      {tabs && <DetailTabs value={tab} onChange={setTab} hasMenu={tabs.menu !== null} tone={tone} />}
+      {tabs && tab === "reviews" && tabs.reviews(true)}
+      {tabs && tab === "menu" && tabs.menu}
+
+      {/* Tabbed, Info is one column with thin lines between its parts. */}
+      {(!tabs || tab === "info") && (
+      <div className={cn("grid gap-5", tabs && ["[&>*+*]:border-t [&>*+*]:pt-5", dark ? "[&>*+*]:border-white/15" : "[&>*+*]:border-accent"])}>
       {/* The cafe's own words, right after the room; marked as theirs. */}
       {cafe.description && (
         <section aria-label="About this cafe" className={cn("grid gap-1.5 rounded-[1.125rem] p-3.5", dark ? "bg-white/[0.07] ring-1 ring-white/10" : "bg-muted")}>
@@ -179,30 +256,14 @@ export function CafeDetails({ cafe, definitions, tone, showName = true, onClose,
       <section aria-label="Good to know" className="grid gap-2.5">
         <h3 className={sectionTitle}>Good to know</h3>
         {facts.length > 0 ? (
-          <dl className="grid grid-cols-2 gap-2">
-            {facts.map((row) => {
-              const Icon = row.icon ? amenityIcon(row.icon) : (FACT_ICONS[row.key] ?? Info);
-              const wide = row.text.length > 22;
-              return (
-                <div key={row.key} className={cn("flex items-center gap-2.5 rounded-[1.125rem] p-3", dark ? "bg-white/[0.07] ring-1 ring-white/10" : "bg-muted", wide && "col-span-2")}>
-                  <span className={cn("grid size-9 shrink-0 place-items-center rounded-full", dark ? "bg-sky/25 text-mist" : "bg-card text-primary")} aria-hidden="true">
-                    <Icon className="size-[1.125rem]" />
-                  </span>
-                  <div className="min-w-0">
-                    <dt className={cn("text-xs", t.muted)}>{row.label}</dt>
-                    <dd className="text-sm leading-snug font-semibold">{row.text}</dd>
-                  </div>
-                </div>
-              );
-            })}
-          </dl>
+          <FactGroups rows={facts} tone={tone} />
         ) : (
           <p className={cn("text-sm", t.muted)}>Not listed yet.</p>
         )}
       </section>
 
       {/* 4. Hours: a week strip with today marked, then one line or a row per day. */}
-      <section aria-label="Opening hours" className={cn("grid gap-3 rounded-[1.25rem] p-4 ring-1", dark ? "ring-white/15" : "ring-accent")}>
+      <section aria-label="Opening hours" className={cn("grid gap-3", !tabs && ["rounded-[1.25rem] p-4 ring-1", dark ? "ring-white/15" : "ring-accent"])}>
         <div className="flex items-baseline justify-between gap-3">
           <h3 className={sectionTitle}>Hours</h3>
           {summary.note && <span className={cn("text-xs font-semibold", summary.open ? t.positive : t.muted)}>{summary.note.charAt(0).toUpperCase() + summary.note.slice(1)}</span>}
@@ -252,7 +313,7 @@ export function CafeDetails({ cafe, definitions, tone, showName = true, onClose,
           headingClassName={sectionTitle}
           itemClassName={t.item}
         />
-        {cafe.menu.length > 0 && (
+        {cafe.menu.length > 0 && !tabs && (
           <section aria-label="Menu" className="grid min-w-0 flex-1 basis-44 content-start gap-2">
             <h3 className={sectionTitle}>Menu</h3>
             <ul className="grid gap-1.5 text-sm">
@@ -274,21 +335,11 @@ export function CafeDetails({ cafe, definitions, tone, showName = true, onClose,
 
       {/* 6. Last: a quiet way to report changes. */}
       {facts.length > 0 && <AccuracyCheck rows={facts} venueId={cafe.id} returnPath={accuracyReturnPath} tone={tone} />}
+      </div>
+      )}
     </div>
   );
 }
-
-/** Icons for the "Good to know" tiles, by amenity key; anything else gets Info. */
-const FACT_ICONS: Record<string, LucideIcon> = {
-  wifi: Wifi,
-  power_outlets: Plug,
-  tables: Armchair,
-  table_types: Armchair,
-  seats: Users,
-  climate: Snowflake,
-  payment_methods: CreditCard,
-  parking: Car,
-};
 
 interface ActionProps {
   /** Map: the big "Step inside in 3D" (or "I want to see inside") control. */
