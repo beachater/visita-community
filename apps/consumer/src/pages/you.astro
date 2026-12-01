@@ -1,0 +1,91 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { SavedList } from "../components/account/SavedList";
+import { buttonVariants } from "@visita/ui/button";
+import { cn } from "@visita/ui/utils";
+import { loginHref } from "../components/site/nav";
+
+// "You" (approved 2026-12-01): replaces "Saved" in the header. Your account
+// and your saved cafes on one page. Signed in: who you are and Sign out, then
+// the account's saved cafes. Signed out: a sign-in card, then the cafes saved
+// on this device. /saved and /me redirect here. Points and badges join this
+// page in Tier 3.
+export const prerender = false;
+
+const { user, supabase } = Astro.locals;
+let name: string | null = null;
+let avatar: string | null = null;
+if (user && supabase) {
+  const { data } = await supabase.from("profiles").select("display_name, avatar_url").eq("id", user.id).maybeSingle();
+  name = data?.display_name ?? null;
+  avatar = data?.avatar_url ?? null;
+}
+const label = name ?? user?.email ?? "Visita member";
+Astro.response.headers.set("cache-control", "private, no-store");
+const card = "rounded-card bg-card p-4 shadow-card sm:p-5";
+---
+
+<BaseLayout title="You">
+  <main class="mx-auto grid max-w-6xl gap-6 px-4 pt-8 pb-10 md:pt-12">
+    <h1 class="text-4xl leading-[1.05] sm:text-5xl">You</h1>
+
+    {
+      user ? (
+        <section aria-label="Your account" class:list={[card, "flex flex-wrap items-center gap-4"]}>
+          {avatar ? (
+            <img src={avatar} alt="" width="56" height="56" class="size-14 rounded-full object-cover" referrerpolicy="no-referrer" />
+          ) : (
+            <span class="grid size-14 place-items-center rounded-full bg-primary text-xl text-primary-foreground" aria-hidden="true">
+              {label.charAt(0).toUpperCase()}
+            </span>
+          )}
+          <div class="min-w-0 flex-1">
+            <p class="truncate font-display text-xl font-semibold">{label}</p>
+            {user.email && name && <p class="truncate text-sm text-muted-foreground">{user.email}</p>}
+          </div>
+          <form method="post" action="/auth/logout" data-sign-out>
+            <button type="submit" class={cn(buttonVariants({ variant: "outline" }), "rounded-full")}>Sign out</button>
+          </form>
+        </section>
+      ) : (
+        <section aria-label="Sign in" class:list={[card, "grid gap-4 sm:flex sm:items-center"]}>
+          <div class="flex flex-1 items-center gap-3">
+            <span class="grid size-11 shrink-0 place-items-center rounded-full bg-accent text-primary" aria-hidden="true">
+              <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="5" /><path d="M20 21a8 8 0 0 0-16 0" /></svg>
+            </span>
+            <div>
+              <p class="font-semibold">Sign in to keep your cafes</p>
+              <p class="text-sm text-muted-foreground">Saved cafes on every device, reviews and 3D walkthroughs.</p>
+            </div>
+          </div>
+          <form method="post" action="/auth/google">
+            <input type="hidden" name="next" value="/you" />
+            <button type="submit" class={cn(buttonVariants({ size: "lg" }), "h-12 w-full rounded-full sm:w-auto")}>
+              <svg viewBox="0 0 24 24" class="size-5" aria-hidden="true"><path fill="#fff" d="M21.35 11.1H12v2.98h5.35c-.23 1.4-1.66 4.1-5.35 4.1a5.94 5.94 0 0 1 0-11.87c1.84 0 3.07.78 3.78 1.46l2.58-2.49C16.72 3.74 14.56 2.8 12 2.8a9.2 9.2 0 1 0 0 18.4c5.3 0 8.83-3.73 8.83-8.98 0-.6-.07-1.06-.15-1.52z" /></svg>
+              Continue with Google
+            </button>
+          </form>
+        </section>
+      )
+    }
+
+    <section aria-labelledby="saved-title" class="grid gap-3">
+      <h2 id="saved-title" class="font-display text-2xl">Saved cafes</h2>
+      <SavedList client:load loginHref={loginHref("/you")} signInNote={false} />
+    </section>
+  </main>
+</BaseLayout>
+
+<script>
+  import { SAVED_KEY, SYNCED_KEY } from "../lib/visitor/stores";
+
+  // Saved cafes live on the account; don't leave a copy on a shared device.
+  document.querySelector("[data-sign-out]")?.addEventListener("submit", () => {
+    try {
+      localStorage.removeItem(SAVED_KEY);
+      localStorage.removeItem(SYNCED_KEY);
+    } catch {
+      // Storage blocked: nothing was kept.
+    }
+  });
+</script>

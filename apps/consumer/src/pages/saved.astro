@@ -1,16 +1,5 @@
 ---
-import BaseLayout from "../layouts/BaseLayout.astro";
-import { SavedList } from "../components/account/SavedList";
-import { loginHref } from "../components/site/nav";
-
-// Same for every visitor: the list comes from this device and, when signed
-// in, the account (via /api/saved), so the shell is prerendered.
-export const prerender = true;
+// "Saved" became "You" (2026-12-01): saved cafes now live on /you.
+export const prerender = false;
+return Astro.redirect("/you", 301);
 ---
-
-<BaseLayout title="Saved cafes">
-  <main class="mx-auto max-w-6xl px-4 pt-8 pb-10 md:pt-12">
-    <h1 class="mb-4 text-4xl leading-[1.05] sm:text-5xl">Saved cafes</h1>
-    <SavedList client:load loginHref={loginHref("/saved")} />
-  </main>
-</BaseLayout>

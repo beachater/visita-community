@@ -5,27 +5,30 @@ import { cn } from "@visita/ui/utils";
 import { fetchVenues } from "@/lib/discovery/api";
 import type { MapVenue } from "@/lib/discovery/venues";
 import { todaySummary } from "@/lib/venue/hours";
-import { hasAuthCookie } from "@/lib/visitor/merge";
+import { isSignedIn } from "../walkthrough/SignInToStepInside";
 import { $saved, toggleSaved } from "@/lib/visitor/stores";
 
-// /saved (PRD 4.1 dock "Saved", as a page; approved redesign 2026-11-14).
+// The saved cafes on /you (PRD 4.1 dock "Saved"; approved redesign 2026-11-14,
+// moved under "You" 2026-12-01).
 // Works signed out from this device's list; signed in, the store merges in
 // the account's list. Computers get cards, phones compact rows.
 
 interface Props {
   loginHref: string;
+  /** The "saved on this device only" note; off where the page has its own sign-in card. */
+  signInNote?: boolean;
 }
 
 const pill = "inline-flex h-11 items-center justify-center rounded-full px-4 text-sm font-semibold transition-colors";
 
-export function SavedList({ loginHref }: Props) {
+export function SavedList({ loginHref, signInNote = true }: Props) {
   const slugs = useStore($saved);
   const [venues, setVenues] = useState<MapVenue[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [signedIn, setSignedIn] = useState(true);
 
   useEffect(() => {
-    setSignedIn(hasAuthCookie(document.cookie));
+    setSignedIn(isSignedIn());
     const ctrl = new AbortController();
     fetchVenues(ctrl.signal)
       .then((d) => setVenues(d.venues))
@@ -54,7 +57,7 @@ export function SavedList({ loginHref }: Props) {
         )}
       </div>
 
-      {!signedIn && (
+      {!signedIn && signInNote && (
         <p className="flex items-center gap-3 rounded-[1.25rem] bg-card px-4 py-3 text-sm">
           <span className="grid size-9 shrink-0 place-items-center rounded-full bg-accent text-primary" aria-hidden="true"><Smartphone className="size-4" /></span>
           <span className="flex-1">These are saved on this device only. Sign in to keep them on every device.</span>
