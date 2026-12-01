@@ -22,16 +22,15 @@ export function ConsentInline() {
   return (
     <section aria-label="Privacy choices" className="mx-3 grid gap-2.5 rounded-[1.25rem] bg-muted p-3.5">
       <p className="text-[0.8rem] leading-snug">
-        Visita keeps a little data on this device so the site works: your sign-in, saved cafes and recently viewed. With your OK, we also count visits and
-        walkthrough opens so cafes can see how their listing is doing. No advertising trackers.{" "}
+        Allow anonymous usage stats? They help cafes see how their listing is doing. No ad trackers.{" "}
         <a href="/privacy" className="font-medium text-primary underline underline-offset-2">Privacy policy</a>
       </p>
       <div className="grid grid-cols-2 gap-2">
         <button type="button" onClick={() => choose("essential")} className="h-11 rounded-full border border-border bg-card text-sm font-semibold hover:bg-accent">
-          Essential only
+          No thanks
         </button>
         <button type="button" onClick={() => choose("all")} className="h-11 rounded-full bg-primary text-sm font-semibold text-primary-foreground hover:bg-primary/90">
-          Allow usage stats
+          Allow
         </button>
       </div>
     </section>

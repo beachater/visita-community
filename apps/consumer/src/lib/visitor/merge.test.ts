@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hasAuthCookie, mergeSaved, planSync, savedToUpload } from "./merge";
+import { authCookieRef, hasAuthCookie, mergeSaved, planSync, savedToUpload } from "./merge";
 
 describe("mergeSaved", () => {
   it("keeps the device list first, then account-only cafes", () =>
@@ -22,6 +22,17 @@ describe("hasAuthCookie", () => {
     ["visita_consent=1", false],
     ["sb-127-auth-token-code-verifier=xyz", false],
   ])("%j → %s", (cookie, expected) => expect(hasAuthCookie(cookie)).toBe(expected));
+
+  it("only counts this project's cookie when given its ref", () => {
+    expect(hasAuthCookie("sb-127-auth-token=x", "zgbv")).toBe(false);
+    expect(hasAuthCookie("sb-127-auth-token=x; sb-zgbv-auth-token.0=y", "zgbv")).toBe(true);
+  });
+  it.each([
+    ["https://zgbvtnoticzhlyuavwdc.supabase.co", "zgbvtnoticzhlyuavwdc"],
+    ["http://127.0.0.1:55421", "127"],
+    [undefined, undefined],
+    ["not a url", undefined],
+  ])("authCookieRef(%j) → %j", (url, ref) => expect(authCookieRef(url)).toBe(ref));
 });
 
 describe("planSync", () => {

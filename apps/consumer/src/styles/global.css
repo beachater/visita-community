@@ -8,6 +8,9 @@
 /* Shared map alignment and a larger responsive inset for the account capsule. */
 :root {
   --map-overlay-inset: 1.5rem;
+  /* Computer map home: the list/details card and the logo + nav pill above
+     it share this width so their edges line up. */
+  --rail-w: 25.5rem;
   --map-account-inset: clamp(3rem, 8vw, 9rem);
 }
 
@@ -127,30 +130,21 @@
   }
   /* Sit above the map credit (Protomaps © OpenStreetMap), which the licence
      needs readable, rather than on top of it. */
-  .map-home-controls { bottom: 3rem !important; right: 1rem !important; }
+  .map-home-controls { bottom: calc(3rem + var(--consent-corner-h, 0px)) !important; right: 1rem !important; }
   /* Computer home: the header is one floating bar 16 px from the edges, and
      the privacy notice is a compact card beside the list card. */
   .map-home-header { padding-left: 1rem; padding-right: 1rem; }
-  body:has(.map-home) #consent-banner {
-    left: 24rem;
-    right: auto;
-    width: min(27.5rem, calc(100vw - 25rem));
-    padding: 0;
-    padding-bottom: 1rem !important;
-  }
-  body:has(.map-home) #consent-banner > div { flex-direction: column; align-items: stretch; gap: 0.75rem; }
-  body:has(.map-home) #consent-banner > div > div { justify-content: flex-end; }
+  /* Logo + nav pill exactly as wide as the card below it. */
+  .map-home-header .header-brand { width: var(--rail-w); justify-content: space-between; gap: 0.75rem; padding-left: 1rem; }
 }
-@media (min-width: 1024px) {
-  body:has(.map-home) #consent-banner { left: 28.25rem; width: 27.5rem; }
-}
-/* List folded: the notice takes the left column under the folded bar (same
-   width and edge as the bar) instead of floating where the card used to end. */
+/* Computers: the privacy notice is a small card in the bottom-right corner on
+   every page. Only what sits in that corner (map buttons and credit) lifts
+   above it, by --consent-corner-h; the list and panels on the left stay put. */
 @media (min-width: 768px) {
-  html[data-list-folded] body:has(.map-home) #consent-banner { left: 1rem; width: 22rem; }
-}
-@media (min-width: 1024px) {
-  html[data-list-folded] body:has(.map-home) #consent-banner { width: 26.25rem; }
+  #consent-banner { left: auto; right: 1rem; width: 22.5rem; padding: 0 !important; bottom: 1rem; }
+  #consent-banner > div { flex-direction: column; align-items: stretch; gap: 0.875rem; padding: 1.125rem 1.125rem 1rem; }
+  #consent-banner > div > div { justify-content: flex-end; }
+  #consent-banner [data-consent] { flex: none; }
 }
 
 /* Long-form reading text (legal pages, About, FAQ). */
@@ -233,3 +227,22 @@
 @keyframes splat-breathe { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
 .splat-loader-breathe { animation: splat-breathe 1.6s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .splat-loader-breathe { animation: none; } }
+
+@media (min-width: 1024px) {
+  :root { --rail-w: 28.5rem; }
+  .map-home-header .header-brand { padding-left: 1.25rem; gap: 1.5rem; }
+}
+/* 768–1023 px: tighter nav links so the pill fits the narrower card. */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .map-home-header .header-brand nav a { padding-inline: 0.5rem; }
+}
+/* Signed out on a computer the account area is one button, so it floats on
+   its own instead of sitting in a white bar. Phones keep the bar: it also
+   holds the menu button. */
+@media (min-width: 768px) {
+  .account-chip:has([data-sign-in]) { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; padding: 0; }
+}
+/* Keep the map credit readable above the privacy bar while it shows. */
+@media (min-width: 768px) {
+  body .maplibregl-ctrl-bottom-right { bottom: var(--consent-corner-h, 0px); }
+}

@@ -1,6 +1,8 @@
 import { Button } from "@visita/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@visita/ui/dialog";
-import { hasAuthCookie } from "@/lib/visitor/merge";
+import { authCookieRef, hasAuthCookie } from "@/lib/visitor/merge";
+
+const COOKIE_REF = authCookieRef(import.meta.env.PUBLIC_SUPABASE_URL);
 
 // 3D walkthroughs are for signed-in visitors; everything else on the site
 // stays open. The "Step inside" buttons look the same for everyone, so the
@@ -11,7 +13,7 @@ import { hasAuthCookie } from "@/lib/visitor/merge";
 
 /** Whether this browser holds a Visita session (checked on the client). */
 export function isSignedIn(): boolean {
-  return typeof document !== "undefined" && hasAuthCookie(document.cookie);
+  return typeof document !== "undefined" && hasAuthCookie(document.cookie, COOKIE_REF);
 }
 
 /** Where sign-in returns to: the cafe page with its walkthrough open. */
