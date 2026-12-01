@@ -245,7 +245,6 @@ export function MapExplorer({ mode, title, lede }: Props) {
         track("demand_tap", selectedVenue.id);
         void onDemand(selectedVenue.slug);
       }}
-      onOpenReviews={() => setReviewsOpen(true)}
       onOpenMenu={() => setMenuOpen(true)}
       demanded={demandedSlugs.includes(selectedVenue.slug)}
       demandPending={demandPending}
@@ -360,10 +359,11 @@ export function MapExplorer({ mode, title, lede }: Props) {
             <div className="w-full max-w-md">
               <PinCard
                 venue={selectedVenue}
-                definitions={data.definitions}
                 distance={selectedDistance}
                 onClose={() => setSelected(null)}
                 onWalkthrough={() => openWalkthrough(selectedVenue)}
+                onReviews={() => setReviewsOpen(true)}
+                onMenu={() => setMenuOpen(true)}
                 onDirections={() => {
                   track("directions_tap", selectedVenue.id);
                   directions.open(selectedVenue);

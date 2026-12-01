@@ -72,6 +72,7 @@ export type Database = {
       }
       amenity_definitions: {
         Row: {
+          category: string
           created_at: string
           icon: string | null
           is_active: boolean
@@ -87,6 +88,7 @@ export type Database = {
           venue_type: Database["public"]["Enums"]["venue_type"]
         }
         Insert: {
+          category?: string
           created_at?: string
           icon?: string | null
           is_active?: boolean
@@ -102,6 +104,7 @@ export type Database = {
           venue_type: Database["public"]["Enums"]["venue_type"]
         }
         Update: {
+          category?: string
           created_at?: string
           icon?: string | null
           is_active?: boolean

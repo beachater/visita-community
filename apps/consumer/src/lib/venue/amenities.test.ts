@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AmenityDefinition } from "@visita/shared-types";
-import { amenityRows, amenityShortText, amenityText, summaryRows } from "./amenities";
+import { amenityCategory, amenityRows, amenityShortText, amenityText, groupRows, summaryRows } from "./amenities";
 
 const def = (over: Partial<AmenityDefinition>): AmenityDefinition => ({
   venue_type: "cafe",
@@ -14,6 +14,7 @@ const def = (over: Partial<AmenityDefinition>): AmenityDefinition => ({
   sort_order: 100,
   requires_verification: true,
   is_active: true,
+  category: "comfort",
   created_at: "",
   updated_at: "",
   ...over,
@@ -49,4 +50,24 @@ describe("amenityRows", () => {
     expect(amenityRows(defs, amenities).map((r) => r.key)).toEqual(["wifi", "power_outlets"]));
   it("returns nothing for a venue with no amenity data", () => expect(amenityRows(defs, {})).toEqual([]));
   it("summarises in summary_rank order", () => expect(summaryRows(defs, amenities).map((r) => r.key)).toEqual(["wifi", "power_outlets"]));
+});
+
+describe("amenityCategory", () => {
+  it("uses the stored group", () => expect(amenityCategory({ key: "seats", category: "paying" })).toBe("paying"));
+  it("falls back by key when the group isn't stored yet", () => {
+    expect(amenityCategory({ key: "wifi" })).toBe("work");
+    expect(amenityCategory({ key: "parking" })).toBe("paying");
+    expect(amenityCategory({ key: "seats" })).toBe("comfort");
+  });
+  it("ignores an unknown value", () => expect(amenityCategory({ key: "wifi", category: "nonsense" })).toBe("work"));
+});
+
+describe("groupRows", () => {
+  it("groups rows in work, comfort, paying order and drops empty groups", () => {
+    const rows = amenityRows(
+      [def({ key: "parking", value_type: "boolean", category: "paying", sort_order: 1 }), def({ key: "wifi", value_type: "boolean", category: "work", sort_order: 2 })],
+      { parking: { value: true }, wifi: { value: true } },
+    );
+    expect(groupRows(rows).map((g) => [g.category, g.rows.map((r) => r.key)])).toEqual([["work", ["wifi"]], ["paying", ["parking"]]]);
+  });
 });

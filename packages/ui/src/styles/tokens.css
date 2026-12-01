@@ -95,6 +95,18 @@
   --success: #1f7a4d;                         /* open now */
   --warning: #9a5b00;                         /* stale scan date */
 
+  /* "Good to know" colour groups (approved 2026-12-01). Never red (reads as
+     bad), never green ("Open now") or amber (the one CTA). */
+  --cat-work: #185fa5;
+  --cat-work-bg: #e6f1fb;
+  --cat-work-on-dark: #b5d4f4;
+  --cat-comfort: #0b7285;
+  --cat-comfort-bg: #ddf2f5;
+  --cat-comfort-on-dark: #9fdde6;
+  --cat-paying: #5b45b0;
+  --cat-paying-bg: #eeeafb;
+  --cat-paying-on-dark: #cfc4f5;
+
   /* Each web font is followed by a metric-matched local fallback (below), so
      text keeps its size and line breaks while the web font loads. */
   --font-display: "Archivo Variable", "Archivo Fallback", Arial, sans-serif;

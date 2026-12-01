@@ -39,7 +39,8 @@ export const onRequest = defineMiddleware(async (context, next) => {
 
 async function publicCached(request: Request, next: () => Promise<Response>): Promise<Response> {
   // The Workers Cache API; absent in some dev runtimes and a no-op on *.workers.dev.
-  const cache = (globalThis as { caches?: { default?: Cache } }).caches?.default;
+  // Skipped in local dev, where its saved pages outlive code changes.
+  const cache = import.meta.env.DEV ? undefined : (globalThis as { caches?: { default?: Cache } }).caches?.default;
   const key = new Request(cacheKeyFor(request.url), { method: "GET" });
   const hit = cache ? await cache.match(key).catch(() => undefined) : undefined;
   if (hit) return request.method === "HEAD" ? new Response(null, hit) : hit;

@@ -16,7 +16,20 @@ type Payload = {
   nextCursor: string | null;
 };
 
+/** Reviews in a bottom sheet (walkthrough, phone map). */
 export function WalkthroughReviews({ slug, cafeName, open, onOpenChange }: { slug: string; cafeName: string; open: boolean; onOpenChange: (open: boolean) => void }) {
+  return (
+    <BottomSheet open={open} onOpenChange={onOpenChange} title="Reviews" description={cafeName}>
+      <ReviewsPanel slug={slug} cafeName={cafeName} active={open} />
+    </BottomSheet>
+  );
+}
+
+/**
+ * The summary, "Write a review" and the list, loaded when `active` turns on.
+ * Shown in the sheet above and in the computer map panel's Reviews tab.
+ */
+export function ReviewsPanel({ slug, cafeName, active }: { slug: string; cafeName: string; active: boolean }) {
   const [data, setData] = useState<Payload | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [moreError, setMoreError] = useState<string | null>(null);
@@ -25,7 +38,7 @@ export function WalkthroughReviews({ slug, cafeName, open, onOpenChange }: { slu
   const refresh = useCallback(() => setRevision((n) => n + 1), []);
 
   useEffect(() => {
-    if (!open) return;
+    if (!active) return;
     const ctrl = new AbortController();
     fetch(`/api/reviews?slug=${encodeURIComponent(slug)}`, { signal: ctrl.signal })
       .then(async (response) => {
@@ -38,7 +51,7 @@ export function WalkthroughReviews({ slug, cafeName, open, onOpenChange }: { slu
         if (!ctrl.signal.aborted) setError(cause instanceof Error ? cause.message : "Couldn't load reviews. Try again.");
       });
     return () => ctrl.abort();
-  }, [open, slug, revision]);
+  }, [active, slug, revision]);
 
   // Count and average come from the database (BEA-18), not from the reviews loaded so far.
   const count = data?.summary.count ?? 0;
@@ -62,7 +75,6 @@ export function WalkthroughReviews({ slug, cafeName, open, onOpenChange }: { slu
   }
 
   return (
-    <BottomSheet open={open} onOpenChange={onOpenChange} title="Reviews" description={cafeName}>
       <div className="grid gap-4 pt-1">
         {error && <p role="alert" className="text-sm text-destructive">{error} <button type="button" className="underline" onClick={refresh}>Retry</button></p>}
         {!data && !error && <p className="text-sm text-muted-foreground">Loading reviews…</p>}
@@ -88,6 +100,5 @@ export function WalkthroughReviews({ slug, cafeName, open, onOpenChange }: { slu
           {data.nextCursor && <Button type="button" variant="outline" onClick={loadMore} disabled={loadingMore} className="justify-self-center">{loadingMore ? "Loading…" : "Show more reviews"}</Button>}
         </>}
       </div>
-    </BottomSheet>
   );
 }

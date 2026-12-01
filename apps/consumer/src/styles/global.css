@@ -112,6 +112,11 @@
 @media (max-width: 767px) and (max-height: 650px) {
   .map-home-controls-selected { display: none; }
 }
+/* Phones with a cafe open: zoom buttons step aside (pinch to zoom), so only
+   the locate button sits above the card and never runs into the filters. */
+@media (max-width: 767px) {
+  .map-home-controls-selected > :has(button[aria-label="Zoom in"]) { display: none; }
+}
 @media (min-width: 768px) {
   .map-home-search {
     top: calc(env(safe-area-inset-top, 0px) + 1rem);

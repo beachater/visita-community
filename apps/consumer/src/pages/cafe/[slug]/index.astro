@@ -1,7 +1,6 @@
 ---
 import type { MenuItem, VenueAmenities, WeeklyHours } from "@visita/shared-types";
-import { ChevronLeft, Info, MapPin } from "lucide-react";
-import { amenityIcon } from "@visita/ui/amenity-icon";
+import { ChevronLeft, Info, MapPin, Star, UtensilsCrossed } from "lucide-react";
 import BaseLayout from "../../../layouts/BaseLayout.astro";
 import ReviewList from "../../../components/reviews/ReviewList.astro";
 import { TrackView } from "../../../components/analytics/TrackView";
@@ -11,6 +10,8 @@ import OpenNowPill from "../../../components/cafe/OpenNowPill.astro";
 import { CafeWalkthrough } from "../../../components/walkthrough/CafeWalkthrough";
 import { AccuracyCheck } from "../../../components/venue/AccuracyCheck";
 import { CafePageActions } from "../../../components/venue/CafePageActions";
+import { CafeBottomBar } from "../../../components/venue/CafeBottomBar";
+import { FactGroups } from "../../../components/venue/FactGroups";
 import { amenityRows } from "../../../lib/venue/amenities";
 import { accuracyReturnPath } from "../../../lib/venue/amenity-report";
 import { googleMapsUrl } from "../../../lib/venue/directions";
@@ -26,7 +27,13 @@ import { formatPhp, scanDate } from "../../../lib/venue/scan";
 // Layout (approved 2026-11-14): the same pieces as the map and walkthrough
 // panels. Computers: the room, what's on, menu and reviews on the left; on the
 // right, sticky while the left scrolls, the actions, "Good to know", hours and
-// one "Help keep this accurate". Phones: one column in that reading order.
+// one "Help keep this accurate".
+//
+// Phones (approved 2026-12-01): after the room, Info / Reviews / Menu tabs so
+// one part shows at a time; Info is one card with thin lines between About,
+// Good to know and Hours; Get directions, Save and Share sit in a bar fixed
+// to the bottom of the screen. ?tab=reviews or ?tab=menu (or #reviews,
+// #menu) opens on that tab.
 export const prerender = false;
 
 const loaded = await loadPublishedCafe(Astro.params.slug ?? "");
@@ -48,7 +55,6 @@ const today = new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: "As
 const directionsHref = cafe.lat !== null || cafe.address
   ? googleMapsUrl({ name: cafe.name, address: cafe.address, city: cafe.city, lat: cafe.lat, lng: cafe.lng, googlePlaceId: cafe.google_place_id })
   : null;
-const FIRST_FACTS = 6;
 
 const description = scanned
   ? `Step inside ${cafe.name} before you go: a real, unedited 3D walkthrough.`
@@ -58,7 +64,7 @@ const title = "font-display text-[1.1875rem] leading-tight sm:text-[1.375rem]";
 ---
 
 <BaseLayout title={cafe.name} description={description}>
-  <main class="mx-auto grid max-w-6xl gap-5 px-4 pt-6 pb-12 sm:gap-7 md:pt-10 lg:grid-cols-[minmax(0,1fr)_23.75rem] lg:items-start">
+  <main id="cafe-main" data-tab="info" class="mx-auto grid max-w-6xl gap-5 px-4 pt-6 pb-32 sm:gap-7 md:pt-10 lg:grid-cols-[minmax(0,1fr)_23.75rem] lg:items-start lg:pb-12">
     <header class="grid gap-2.5 lg:col-start-1">
       <a href="/explore" class="inline-flex w-fit items-center gap-1 text-sm font-semibold text-primary hover:underline"><ChevronLeft className="size-4" aria-hidden="true" /> Back to the map</a>
       <div class="flex flex-wrap items-center gap-1.5">
@@ -83,8 +89,15 @@ const title = "font-display text-[1.1875rem] leading-tight sm:text-[1.375rem]";
       )}
     </div>
 
+    <!-- Phones: one part at a time. -->
+    <div role="tablist" aria-label="Cafe details" class="flex gap-1 rounded-full bg-card p-1 ring-1 ring-accent lg:hidden">
+      <button type="button" role="tab" data-tab-button="info" aria-selected="true" class="tab-button"><Info className="size-4" aria-hidden="true" /> Info</button>
+      <button type="button" role="tab" data-tab-button="reviews" aria-selected="false" class="tab-button"><Star className="size-4" aria-hidden="true" /> Reviews</button>
+      {menu.length > 0 && <button type="button" role="tab" data-tab-button="menu" aria-selected="false" class="tab-button"><UtensilsCrossed className="size-4" aria-hidden="true" /> Menu</button>}
+    </div>
+
     {cafe.description && (
-      <section aria-labelledby="about" class:list={[card, "grid gap-2 lg:col-start-1"]}>
+      <section aria-labelledby="about" class:list={[card, "grid gap-2 max-lg:hidden lg:col-start-1"]}>
         <h2 id="about" class={title}>About this cafe</h2>
         <p class="text-[0.95rem] leading-[1.7] whitespace-pre-line sm:text-base">{cafe.description}</p>
         <p class="text-xs text-muted-foreground">Written by the cafe</p>
@@ -92,40 +105,28 @@ const title = "font-display text-[1.1875rem] leading-tight sm:text-[1.375rem]";
     )}
 
     <!-- What you check before going: sticky on the right on computers, while the left scrolls. -->
-    <aside class="scroll-soft grid content-start gap-4 lg:sticky lg:top-24 lg:col-start-2 lg:row-span-6 lg:row-start-1 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto lg:pr-1">
-      <div class={card}>
+    <aside data-pane="info" class="info-stack scroll-soft grid content-start gap-4 max-lg:gap-0 max-lg:overflow-hidden max-lg:rounded-card max-lg:bg-card max-lg:shadow-card lg:sticky lg:top-24 lg:col-start-2 lg:row-span-6 lg:row-start-1 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto lg:pr-1">
+      <div class:list={[card, "phone-hidden max-lg:hidden"]}>
         <CafePageActions client:idle slug={cafe.slug} name={cafe.name} directionsHref={directionsHref} hasMenu={menu.length > 0} />
       </div>
 
+      {cafe.description && (
+        <section aria-labelledby="about-phone" class:list={[card, "card-part grid gap-2 lg:hidden"]}>
+          <h2 id="about-phone" class={title}>About this cafe</h2>
+          <p class="text-[0.95rem] leading-[1.7] whitespace-pre-line">{cafe.description}</p>
+          <p class="text-xs text-muted-foreground">Written by the cafe</p>
+        </section>
+      )}
+
       {facts.length > 0 && (
-        <section aria-labelledby="facts" class:list={[card, "grid gap-3"]}>
+        <section aria-labelledby="facts" class:list={[card, "card-part grid gap-3"]}>
           <h2 id="facts" class={title}>Good to know</h2>
-          <dl class="grid grid-cols-2 gap-2">
-            {facts.slice(0, FIRST_FACTS).map((row) => { const Icon = row.icon ? amenityIcon(row.icon) : Info; return (
-              <div class:list={["flex items-center gap-2.5 rounded-[1.125rem] bg-muted p-3", { "col-span-2": row.text.length > 22 }]}>
-                <span class="grid size-9 shrink-0 place-items-center rounded-full bg-card text-primary" aria-hidden="true"><Icon className="size-[1.125rem]" /></span>
-                <div class="min-w-0"><dt class="text-xs text-muted-foreground">{row.label}</dt><dd class="text-sm leading-snug font-semibold">{row.text}</dd></div>
-              </div>
-            ); })}
-          </dl>
-          {facts.length > FIRST_FACTS && (
-            <details class="group grid">
-              <summary class="w-fit cursor-pointer list-none text-sm font-semibold text-primary group-open:hidden">Show all {facts.length}</summary>
-              <dl class="grid grid-cols-2 gap-2">
-                {facts.slice(FIRST_FACTS).map((row) => { const Icon = row.icon ? amenityIcon(row.icon) : Info; return (
-                  <div class:list={["flex items-center gap-2.5 rounded-[1.125rem] bg-muted p-3", { "col-span-2": row.text.length > 22 }]}>
-                    <span class="grid size-9 shrink-0 place-items-center rounded-full bg-card text-primary" aria-hidden="true"><Icon className="size-[1.125rem]" /></span>
-                    <div class="min-w-0"><dt class="text-xs text-muted-foreground">{row.label}</dt><dd class="text-sm leading-snug font-semibold">{row.text}</dd></div>
-                  </div>
-                ); })}
-              </dl>
-            </details>
-          )}
+          <FactGroups rows={facts} />
         </section>
       )}
 
       {hourRows.length > 0 && (
-        <section aria-labelledby="hours" class:list={[card, "grid gap-3"]}>
+        <section aria-labelledby="hours" class:list={[card, "card-part grid gap-3"]}>
           <h2 id="hours" class={title}>Hours</h2>
           <div class="flex justify-between" aria-hidden="true">
             {hourRows.map((row) => (
@@ -147,17 +148,17 @@ const title = "font-display text-[1.1875rem] leading-tight sm:text-[1.375rem]";
         </section>
       )}
 
-      {facts.length > 0 && <AccuracyCheck client:visible rows={facts} venueId={cafe.id} returnPath={accuracyReturnPath(cafe.slug, false)} tone="light" />}
+      {facts.length > 0 && <div class="card-part max-lg:p-5 max-lg:pt-4"><AccuracyCheck client:visible rows={facts} venueId={cafe.id} returnPath={accuracyReturnPath(cafe.slug, false)} tone="light" /></div>}
     </aside>
 
     <!-- Fetched fresh, so today's events show on the cached page. -->
-    <div class="empty:hidden lg:col-start-1">
+    <div data-pane="info" class="empty:hidden lg:col-start-1">
       <EventList client:idle venueId={cafe.id} headingClassName={title} />
     </div>
     <TrackView client:idle venueId={cafe.id} />
 
     {menu.length > 0 && (
-      <section id="menu" aria-labelledby="menu-title" class:list={[card, "grid scroll-mt-28 gap-4 lg:col-start-1"]}>
+      <section id="menu" data-pane="menu" aria-labelledby="menu-title" class:list={[card, "grid scroll-mt-28 gap-4 lg:col-start-1"]}>
         <div class="flex items-baseline justify-between gap-3">
           <h2 id="menu-title" class={title}>Menu</h2>
           <span class="text-sm text-muted-foreground">{menu.length} {menu.length === 1 ? "item" : "items"}</span>
@@ -181,7 +182,7 @@ const title = "font-display text-[1.1875rem] leading-tight sm:text-[1.375rem]";
     )}
 
     <!-- Fresh per request while the page above stays cached. -->
-    <div class:list={[card, "scroll-mt-28 lg:col-start-1"]}>
+    <div data-pane="reviews" class:list={[card, "scroll-mt-28 lg:col-start-1"]}>
       <ReviewList server:defer venueId={cafe.id} slug={cafe.slug} cafeName={cafe.name}>
         <section slot="fallback" id="reviews" aria-busy="true">
           <h2 class={title}>Reviews</h2>
@@ -190,4 +191,64 @@ const title = "font-display text-[1.1875rem] leading-tight sm:text-[1.375rem]";
       </ReviewList>
     </div>
   </main>
+  <CafeBottomBar client:idle slug={cafe.slug} name={cafe.name} directionsHref={directionsHref} />
 </BaseLayout>
+
+<style is:global>
+  .tab-button {
+    display: inline-flex;
+    height: 2.5rem;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    border-radius: 999px;
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+  .tab-button[aria-selected="true"] {
+    background: var(--color-foreground);
+    color: #fff;
+  }
+  @media (max-width: 1023.98px) {
+    #cafe-main[data-tab="info"] [data-pane]:not([data-pane="info"]),
+    #cafe-main[data-tab="reviews"] [data-pane]:not([data-pane="reviews"]),
+    #cafe-main[data-tab="menu"] [data-pane]:not([data-pane="menu"]) {
+      display: none;
+    }
+    /* Info on phones: one card, thin lines between its parts. */
+    .info-stack > .card-part {
+      border-radius: 0;
+      box-shadow: none;
+      background: transparent;
+    }
+    .info-stack > .card-part + .card-part {
+      border-top: 1px solid var(--color-accent);
+    }
+    /* The actions card is hidden on phones; don't draw a line under it. */
+    .info-stack > .phone-hidden + .card-part {
+      border-top: 0;
+    }
+  }
+</style>
+
+<script>
+  // Phone tabs: Info / Reviews / Menu. Links like #menu, ?tab=reviews or
+  // ?review=1 (back from writing a review) open the matching tab.
+  const main = document.getElementById("cafe-main");
+  const buttons = [...document.querySelectorAll<HTMLButtonElement>("[data-tab-button]")];
+  const show = (tab: string) => {
+    if (!main || !buttons.some((b) => b.dataset.tabButton === tab)) return;
+    main.dataset.tab = tab;
+    for (const b of buttons) b.setAttribute("aria-selected", String(b.dataset.tabButton === tab));
+  };
+  for (const b of buttons) b.addEventListener("click", () => show(b.dataset.tabButton!));
+  const fromUrl = () => {
+    const params = new URLSearchParams(location.search);
+    const hash = location.hash.slice(1);
+    const tab = params.get("tab") ?? (params.has("review") ? "reviews" : hash === "menu" || hash === "reviews" ? hash : null);
+    if (tab) show(tab);
+  };
+  fromUrl();
+  window.addEventListener("hashchange", fromUrl);
+</script>

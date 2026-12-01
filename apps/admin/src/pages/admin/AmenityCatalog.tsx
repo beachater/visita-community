@@ -21,7 +21,30 @@ import { canFilter, keyFromLabel, newAmenityError, nextSortOrder, VALUE_TYPES, t
 
 type Def = AmenityDefinition;
 const VENUE_TYPE = "cafe" as const;
-const COLUMNS = "venue_type, key, label, icon, value_type, unit, is_filterable, summary_rank, sort_order, requires_verification, is_active, created_at, updated_at";
+const COLUMNS = "venue_type, key, label, icon, value_type, unit, is_filterable, summary_rank, sort_order, requires_verification, is_active, category, created_at, updated_at";
+
+// Colour groups for "Good to know" on the visitor site (approved 2026-12-01).
+const GROUPS = [
+  { value: "work", label: "Work (blue)", colour: "#185fa5" },
+  { value: "comfort", label: "Comfort (teal)", colour: "#0b7285" },
+  { value: "paying", label: "Paying (violet)", colour: "#5b45b0" },
+] as const;
+const groupOf = (value: string) => GROUPS.find((g) => g.value === value) ?? GROUPS[1];
+
+function GroupPicker({ value, onChange, id }: { value: string; onChange: (v: string) => void; id: string }) {
+  return (
+    <Select value={value} onValueChange={onChange}>
+      <SelectTrigger id={id} className="w-full"><SelectValue /></SelectTrigger>
+      <SelectContent>
+        {GROUPS.map((g) => (
+          <SelectItem key={g.value} value={g.value}>
+            <span className="size-2.5 rounded-full" style={{ background: g.colour }} aria-hidden="true" /> {g.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
 const typeLabel = (t: ValueType) => VALUE_TYPES.find((v) => v.value === t)?.label ?? t;
 
 const EMPTY: NewAmenity = { label: "", key: "", valueType: "boolean", unit: "", icon: "", filterable: false };
@@ -125,7 +148,10 @@ export function AmenityCatalog() {
                   <div className="flex min-w-0 items-center gap-3">
                     <span className="grid size-9 shrink-0 place-items-center rounded-full bg-accent text-primary" aria-hidden="true"><Icon className="size-4.5" /></span>
                     <div className="min-w-0">
-                      <p className="truncate font-medium">{d.label}</p>
+                      <p className="flex items-center gap-1.5 truncate font-medium">
+                        {d.label}
+                        <span className="size-2 shrink-0 rounded-full" style={{ background: groupOf(d.category).colour }} title={groupOf(d.category).label} aria-hidden="true" />
+                      </p>
                       <p className="truncate text-xs text-muted-foreground">
                         <code>{d.key}</code>
                         {d.unit && ` · unit “${d.unit}”`}
@@ -199,13 +225,14 @@ function IconPicker({ value, onChange, id }: { value: string; onChange: (v: stri
 
 function AddDialog({ open, onOpenChange, existing, onAdded }: { open: boolean; onOpenChange: (o: boolean) => void; existing: Def[]; onAdded: (d: Def) => void }) {
   const [form, setForm] = useState<NewAmenity>(EMPTY);
+  const [category, setCategory] = useState("comfort");
   const [keyTouched, setKeyTouched] = useState(false);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const set = (patch: Partial<NewAmenity>) => setForm((f) => ({ ...f, ...patch }));
 
   useEffect(() => {
-    if (open) { setForm(EMPTY); setKeyTouched(false); setProblem(null); }
+    if (open) { setForm(EMPTY); setCategory("comfort"); setKeyTouched(false); setProblem(null); }
   }, [open]);
 
   const save = async () => {
@@ -223,6 +250,7 @@ function AddDialog({ open, onOpenChange, existing, onAdded }: { open: boolean; o
         unit: form.valueType === "number" && form.unit.trim() ? form.unit.trim() : null,
         is_filterable: form.filterable && canFilter(form.valueType),
         sort_order: nextSortOrder(existing),
+        category,
       })
       .select(COLUMNS)
       .single();
@@ -273,6 +301,11 @@ function AddDialog({ open, onOpenChange, existing, onAdded }: { open: boolean; o
             <Label htmlFor="amenity-icon">Icon</Label>
             <IconPicker id="amenity-icon" value={form.icon} onChange={(icon) => set({ icon })} />
           </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="amenity-group">Colour group</Label>
+            <GroupPicker id="amenity-group" value={category} onChange={setCategory} />
+            <p className="text-xs text-muted-foreground">The colour it shows in under “Good to know”.</p>
+          </div>
           <label className="flex items-center justify-between gap-4">
             <span className="grid gap-0.5">
               <span className="text-sm font-medium">Offer as a map filter</span>
@@ -295,12 +328,13 @@ function EditDialog({ def, onClose, onSave }: { def: Def; onClose: () => void; o
   const [label, setLabel] = useState(def.label);
   const [icon, setIcon] = useState(def.icon ?? "");
   const [unit, setUnit] = useState(def.unit ?? "");
+  const [category, setCategory] = useState(def.category);
   const [saving, setSaving] = useState(false);
 
   const save = async () => {
     if (!label.trim()) return;
     setSaving(true);
-    const ok = await onSave({ label: label.trim(), icon: icon || null, unit: def.value_type === "number" ? unit.trim() || null : def.unit });
+    const ok = await onSave({ label: label.trim(), icon: icon || null, unit: def.value_type === "number" ? unit.trim() || null : def.unit, category });
     setSaving(false);
     if (ok) onClose();
   };
@@ -328,6 +362,11 @@ function EditDialog({ def, onClose, onSave }: { def: Def; onClose: () => void; o
           <div className="grid gap-1.5">
             <Label htmlFor="edit-icon">Icon</Label>
             <IconPicker id="edit-icon" value={icon} onChange={setIcon} />
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="edit-group">Colour group</Label>
+            <GroupPicker id="edit-group" value={category} onChange={setCategory} />
+            <p className="text-xs text-muted-foreground">The colour it shows in under “Good to know”.</p>
           </div>
         </div>
         <DialogFooter>
