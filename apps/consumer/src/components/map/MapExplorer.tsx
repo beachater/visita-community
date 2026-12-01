@@ -20,6 +20,7 @@ import { useDirections } from "../directions/useDirections";
 import { WalkthroughReviews } from "../reviews/WalkthroughReviews";
 import { MenuSheet } from "../venue/MenuSheet";
 import { WalkthroughScreen } from "../walkthrough/WalkthroughScreen";
+import { SignInToStepInside, isSignedIn } from "../walkthrough/SignInToStepInside";
 import { DetailsPanel } from "./DetailsPanel";
 import { Dock } from "./Dock";
 import { Box, SlidersHorizontal } from "lucide-react";
@@ -51,6 +52,7 @@ export function MapExplorer({ mode, title, lede }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [walkthrough, setWalkthrough] = useState<string | null>(null);
+  const [signInFor, setSignInFor] = useState<MapVenue | null>(null);
   const mapRef = useRef<MapRef>(null);
   const pushed = useRef(false);
   const profile = useMemo(getDeviceProfile, []);
@@ -192,6 +194,10 @@ export function MapExplorer({ mode, title, lede }: Props) {
   const openWalkthrough = (v: MapVenue) => {
     if (!profile.webgl2) {
       location.href = `/cafe/${v.slug}`; // The cafe page explains what's missing.
+      return;
+    }
+    if (!isSignedIn()) {
+      setSignInFor(v);
       return;
     }
     track("walkthrough_open", v.id, withFilters());
@@ -414,6 +420,10 @@ export function MapExplorer({ mode, title, lede }: Props) {
           <WalkthroughReviews slug={selectedVenue.slug} cafeName={selectedVenue.name} open={reviewsOpen} onOpenChange={setReviewsOpen} />
           <MenuSheet cafeName={selectedVenue.name} menu={selectedVenue.menu} open={menuOpen} onOpenChange={setMenuOpen} />
         </>
+      )}
+
+      {signInFor && (
+        <SignInToStepInside open onOpenChange={(o) => !o && setSignInFor(null)} cafeName={signInFor.name} slug={signInFor.slug} />
       )}
 
       {walkthroughCafe && data && (

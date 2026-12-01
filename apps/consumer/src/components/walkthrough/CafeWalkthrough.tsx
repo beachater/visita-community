@@ -5,6 +5,7 @@ import { Button } from "@visita/ui/button";
 import { getDeviceProfile } from "@/lib/splat/device";
 import type { WalkthroughCafe } from "@/lib/venue/types";
 import { WalkthroughScreen } from "./WalkthroughScreen";
+import { SignInToStepInside, isSignedIn } from "./SignInToStepInside";
 
 // The walkthrough entry on /cafe/[slug]. Nothing downloads until the visitor
 // asks: a scan is tens of megabytes, which matters on mobile data. The open
@@ -22,6 +23,7 @@ export function CafeWalkthrough({ cafe, definitions }: Props) {
   const [stage, setStage] = useState<Stage>("idle");
   const pushed = useRef(false);
   const launcher = useRef<HTMLButtonElement>(null);
+  const [askSignIn, setAskSignIn] = useState(false);
 
   const open = () => {
     track("walkthrough_open", cafe.id);
@@ -32,6 +34,7 @@ export function CafeWalkthrough({ cafe, definitions }: Props) {
 
   const start = () => {
     if (!profile.webgl2) return setStage("unsupported");
+    if (!isSignedIn()) return setAskSignIn(true);
     if (profile.lowEnd) return setStage("confirm");
     open();
   };
@@ -50,7 +53,8 @@ export function CafeWalkthrough({ cafe, definitions }: Props) {
 
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("walkthrough") === "1" && profile.webgl2) {
-      setStage("open");
+      if (isSignedIn()) setStage("open");
+      else setAskSignIn(true);
     }
   }, [profile.webgl2]);
 
@@ -103,6 +107,7 @@ export function CafeWalkthrough({ cafe, definitions }: Props) {
         </div>
       </section>
 
+      <SignInToStepInside open={askSignIn} onOpenChange={setAskSignIn} cafeName={cafe.name} slug={cafe.slug} />
       {stage === "open" && <WalkthroughScreen cafe={cafe} definitions={definitions} profile={profile} onClose={close} />}
     </>
   );
