@@ -86,7 +86,7 @@ export function HomeRail(props: Props) {
 
   if (props.details) {
     return (
-      <aside aria-label="Cafe details" className={cn(card, "bottom-[calc(1rem+var(--consent-h,0px))] flex flex-col overflow-hidden rounded-card")}>
+      <aside aria-label="Cafe details" className={cn(card, "bottom-4 flex flex-col overflow-hidden rounded-card")}>
         <div className="flex shrink-0 items-center gap-2 px-3 pt-3">
           <button type="button" onClick={props.onBack} className="inline-flex h-10 items-center gap-1 rounded-full pr-3.5 pl-2 text-sm font-semibold hover:bg-accent">
             <ChevronLeft className="size-5" aria-hidden="true" /> All cafes
@@ -104,7 +104,7 @@ export function HomeRail(props: Props) {
   const now = new Date();
 
   return (
-    <aside aria-label="Find a cafe" className={cn(card, "bottom-[calc(1rem+var(--consent-h,0px))] flex flex-col overflow-hidden rounded-card")}>
+    <aside aria-label="Find a cafe" className={cn(card, "bottom-4 flex flex-col overflow-hidden rounded-card")}>
       <div className="grid shrink-0 gap-3.5 px-5.5 pt-5.5 pb-3.5">
         <div className="flex items-start gap-3">
           <h2 className="flex-1 text-[2rem] leading-[1.05]">{props.title ?? "Step inside from anywhere."}</h2>

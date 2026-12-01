@@ -1,7 +1,7 @@
 import { hasUsageConsent } from "../consent";
 
 // Usage statistics for venue owners (PRD 4.4), sent only when the visitor
-// chose "Allow usage stats" (RA 10173). Events are queued and sent in small
+// chose "Allow" (RA 10173). Events are queued and sent in small
 // batches; when the page is being hidden they go by sendBeacon, which
 // survives navigation. The session id is random per tab, kept in
 // sessionStorage, and never linked to an account.
