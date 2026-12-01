@@ -130,32 +130,28 @@
   }
   /* Sit above the map credit (Protomaps © OpenStreetMap), which the licence
      needs readable, rather than on top of it. */
-  .map-home-controls { bottom: 3rem !important; right: 1rem !important; }
+  .map-home-controls { bottom: calc(3rem + var(--consent-h, 0px)) !important; right: 1rem !important; }
   /* Computer home: the header is one floating bar 16 px from the edges, and
      the privacy notice is a compact card beside the list card. */
   .map-home-header { padding-left: 1rem; padding-right: 1rem; }
   /* Logo + nav pill exactly as wide as the card below it. */
   .map-home-header .header-brand { width: var(--rail-w); justify-content: space-between; gap: 0.75rem; padding-left: 1rem; }
-  body:has(.map-home) #consent-banner {
-    left: calc(var(--rail-w) + 2rem);
-    right: auto;
-    width: min(27.5rem, calc(100vw - var(--rail-w) - 3rem));
-    padding: 0;
-    padding-bottom: 1rem !important;
-  }
-  body:has(.map-home) #consent-banner > div { flex-direction: column; align-items: stretch; gap: 0.75rem; }
-  body:has(.map-home) #consent-banner > div > div { justify-content: flex-end; }
 }
-@media (min-width: 1024px) {
-  body:has(.map-home) #consent-banner { left: 28.25rem; width: 27.5rem; }
-}
-/* List folded: the notice takes the left column under the folded bar (same
-   width and edge as the bar) instead of floating where the card used to end. */
+/* Computers: the privacy notice is a slim bar across the bottom edge on every
+   page, not a card floating over the map. Floating UI lifts by --consent-h. */
 @media (min-width: 768px) {
-  html[data-list-folded] body:has(.map-home) #consent-banner { left: 1rem; width: 22rem; }
-}
-@media (min-width: 1024px) {
-  html[data-list-folded] body:has(.map-home) #consent-banner { width: 26.25rem; }
+  #consent-banner { padding: 0 !important; }
+  #consent-banner > div {
+    max-width: none;
+    border-radius: 0;
+    padding: 0.75rem 1.5rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 1.5rem;
+    box-shadow: inset 0 1.5px 0 #fff, 0 -14px 34px -20px rgba(4, 44, 83, 0.45);
+  }
+  #consent-banner p { max-width: 62rem; }
 }
 
 /* Long-form reading text (legal pages, About, FAQ). */
@@ -252,4 +248,8 @@
    holds the menu button. */
 @media (min-width: 768px) {
   .account-chip:has([data-sign-in]) { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; padding: 0; }
+}
+/* Keep the map credit readable above the privacy bar while it shows. */
+@media (min-width: 768px) {
+  .maplibregl-ctrl-bottom-right { bottom: var(--consent-h, 0px); }
 }
