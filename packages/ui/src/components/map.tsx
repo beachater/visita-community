@@ -318,13 +318,23 @@ const Map = forwardRef<MapRef, MapProps>(function Map(
       onViewportChangeRef.current?.(getViewport(map));
     };
 
+    // The map credit starts as a small (i) button (approved 2026-12-05).
+    // MapLibre opens it on first show and folds it only once the map moves;
+    // fold it once the map has settled. Tapping (i) still shows the credit.
+    const collapseCredit = () =>
+      containerRef.current
+        ?.querySelector(".maplibregl-ctrl-attrib.maplibregl-compact-show")
+        ?.classList.remove("maplibregl-compact-show");
+
     map.on("load", loadHandler);
+    map.once("idle", collapseCredit);
     map.on("style.load", styleLoadHandler);
     map.on("move", handleMove);
     setMapInstance(map);
 
     return () => {
       map.off("load", loadHandler);
+      map.off("idle", collapseCredit);
       map.off("style.load", styleLoadHandler);
       map.off("move", handleMove);
       map.remove();
