@@ -251,3 +251,18 @@
 @media (min-width: 768px) {
   body .maplibregl-ctrl-bottom-right { bottom: var(--consent-corner-h, 0px); }
 }
+
+/* Google map (approved 2026-12-05): Google's logo and terms must stay visible
+   (their rules), so they lift above the cafe sheet, the cafe card and the
+   privacy notice, the same way today's map credit does. Google places them
+   with inline bottom: 0, hence the attribute selector. */
+.visita-gmap .gm-style div[style*="position: absolute"][style*="bottom: 0px"] {
+  bottom: var(--gm-lift, 0px) !important;
+}
+@media (max-width: 767px) {
+  .map-home .visita-gmap { --gm-lift: calc(var(--peek-h, 14rem) + 0.5rem + var(--consent-h, 0px)); }
+  .map-home-selected .visita-gmap { --gm-lift: calc(1rem + var(--map-card-h, 0px) + var(--consent-h, 0px)); }
+}
+@media (min-width: 768px) {
+  .visita-gmap { --gm-lift: var(--consent-corner-h, 0px); }
+}

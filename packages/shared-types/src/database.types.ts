@@ -453,22 +453,73 @@ export type Database = {
           },
         ]
       }
+      other_cafes: {
+        Row: {
+          fetched_at: string
+          lat: number
+          lng: number
+          place_id: string
+        }
+        Insert: {
+          fetched_at?: string
+          lat: number
+          lng: number
+          place_id: string
+        }
+        Update: {
+          fetched_at?: string
+          lat?: number
+          lng?: number
+          place_id?: string
+        }
+        Relationships: []
+      }
+      other_cafes_refresh: {
+        Row: {
+          error: string | null
+          finished_at: string | null
+          found: number
+          id: boolean
+          started_at: string | null
+        }
+        Insert: {
+          error?: string | null
+          finished_at?: string | null
+          found?: number
+          id?: boolean
+          started_at?: string | null
+        }
+        Update: {
+          error?: string | null
+          finished_at?: string | null
+          found?: number
+          id?: boolean
+          started_at?: string | null
+        }
+        Relationships: []
+      }
       platform_settings: {
         Row: {
           id: boolean
+          google_maps: boolean
           in_app_directions: boolean
+          other_cafes: boolean
           updated_at: string
           updated_by: string | null
         }
         Insert: {
           id?: boolean
+          google_maps?: boolean
           in_app_directions?: boolean
+          other_cafes?: boolean
           updated_at?: string
           updated_by?: string | null
         }
         Update: {
           id?: boolean
+          google_maps?: boolean
           in_app_directions?: boolean
+          other_cafes?: boolean
           updated_at?: string
           updated_by?: string | null
         }
@@ -1171,6 +1222,7 @@ export type Database = {
       }
     }
     Functions: {
+      purge_stale_other_cafes: { Args: never; Returns: undefined }
       publish_venue_scan: { Args: { p_scan_id: string }; Returns: undefined }
       update_published_scan_experience: { Args: { p_scan_id: string; p_experience: Json }; Returns: undefined }
       admin_billing_overview: {

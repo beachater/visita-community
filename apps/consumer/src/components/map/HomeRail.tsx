@@ -34,6 +34,8 @@ interface Props {
   lede?: string;
   /** The desktop filter panel is open beside the card. */
   filtersOpen?: boolean;
+  /** Google map with other cafes on: the key explains the grey dots. */
+  showOtherCafes?: boolean;
 }
 
 const COLLAPSED_KEY = "visita:list-collapsed";
@@ -134,6 +136,7 @@ export function HomeRail(props: Props) {
         <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
           <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-verified" aria-hidden="true" />Amber pin: step inside in 3D</span>
           <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-foreground" aria-hidden="true" />Navy pin: details only</span>
+          {props.showOtherCafes && <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-[#8A9AAB]" aria-hidden="true" />Grey dot: not on Visita yet</span>}
         </p>
       </div>
 

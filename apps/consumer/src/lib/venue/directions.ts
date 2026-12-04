@@ -17,10 +17,11 @@ const query = (d: Destination) => [d.name, d.address, d.city].filter(Boolean).jo
  * otherwise, on every platform. Coordinates are exact; the place id (when
  * known) makes Google show the venue's own listing.
  */
-export function googleMapsUrl(d: Destination): string {
+export function googleMapsUrl(d: Destination, mode?: "walk" | "drive"): string {
   const params = new URLSearchParams({ api: "1" });
   params.set("destination", d.lat !== null && d.lng !== null ? `${d.lat},${d.lng}` : query(d));
   if (d.googlePlaceId) params.set("destination_place_id", d.googlePlaceId);
+  if (mode) params.set("travelmode", mode === "walk" ? "walking" : "driving");
   return `https://www.google.com/maps/dir/?${params}`;
 }
 
@@ -44,7 +45,8 @@ export function prefersAppleMapsChoice(): boolean {
 
 /** The Maps Embed API key, or null when the build doesn't have one. */
 export function googleEmbedKey(): string | null {
-  return import.meta.env.PUBLIC_GOOGLE_MAPS_EMBED_KEY?.trim() || null;
+  // The Google Maps browser key (2026-12-05) has the Embed API enabled too.
+  return import.meta.env.PUBLIC_GOOGLE_MAPS_EMBED_KEY?.trim() || import.meta.env.PUBLIC_GOOGLE_MAPS_KEY?.trim() || null;
 }
 
 /** Embed place/destination value: the venue's listing when known, else coordinates, else its address. */
