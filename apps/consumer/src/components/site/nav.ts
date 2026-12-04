@@ -9,7 +9,7 @@ export interface NavLink {
 /** Primary navigation, visitor-first. */
 export const PRIMARY_NAV: NavLink[] = [
   { href: "/explore", label: "Explore" },
-  { href: "/saved", label: "Saved" },
+  { href: "/you", label: "You" },
   { href: "/for-cafes", label: "For cafes" },
   { href: "/about", label: "About" },
 ];

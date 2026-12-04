@@ -318,13 +318,23 @@ const Map = forwardRef<MapRef, MapProps>(function Map(
       onViewportChangeRef.current?.(getViewport(map));
     };
 
+    // The map credit starts as a small (i) button (approved 2026-12-05).
+    // MapLibre opens it on first show and folds it only once the map moves;
+    // fold it once the map has settled. Tapping (i) still shows the credit.
+    const collapseCredit = () =>
+      containerRef.current
+        ?.querySelector(".maplibregl-ctrl-attrib.maplibregl-compact-show")
+        ?.classList.remove("maplibregl-compact-show");
+
     map.on("load", loadHandler);
+    map.once("idle", collapseCredit);
     map.on("style.load", styleLoadHandler);
     map.on("move", handleMove);
     setMapInstance(map);
 
     return () => {
       map.off("load", loadHandler);
+      map.off("idle", collapseCredit);
       map.off("style.load", styleLoadHandler);
       map.off("move", handleMove);
       map.remove();
@@ -827,7 +837,7 @@ const positionClasses = {
 // floats over the map reads as one set (2026-11-14).
 function ControlGroup({ children }: { children: React.ReactNode }) {
   return (
-    <div className="surface-raised text-foreground flex flex-col overflow-hidden rounded-full p-1">
+    <div className="surface-raised text-foreground flex flex-col overflow-hidden rounded-full p-0.5">
       {children}
     </div>
   );
@@ -850,7 +860,8 @@ function ControlButton({
       aria-label={label}
       type="button"
       className={cn(
-        "flex size-11 items-center justify-center rounded-full transition-colors",
+        // 40 px on phones (easy to tap), 36 px on computers (approved 2026-12-01).
+        "flex size-10 items-center justify-center rounded-full transition-colors md:size-9",
         "hover:bg-muted active:bg-accent",
         "focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset",
         "disabled:pointer-events-none disabled:opacity-50",
