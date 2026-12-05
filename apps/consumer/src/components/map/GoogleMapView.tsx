@@ -1,6 +1,6 @@
 /// <reference types="google.maps" />
 import { useCallback, useEffect, useImperativeHandle, useState, type Ref } from "react";
-import { AdvancedMarker, APIProvider, Map as GoogleMap, useMap, type MapCameraChangedEvent } from "@vis.gl/react-google-maps";
+import { AdvancedMarker, APIProvider, Map as GoogleMap, useMap, type MapMouseEvent } from "@vis.gl/react-google-maps";
 import { Loader2, Locate, Minus, Plus } from "lucide-react";
 import { cn } from "@visita/ui/utils";
 import { CDO_BOUNDS, CDO_CENTER } from "@/lib/discovery/map-style";
@@ -11,9 +11,11 @@ import { VenuePin } from "./VenuePin";
 
 // The visitor map on Google Maps (approved 2026-12-05), used when an admin
 // turns "Use Google Maps" on. Same pins as today's map (amber = step inside in
-// 3D); other cafes from Google are small grey dots. The Map ID's cloud style
-// hides Google's own shop and cafe icons, so only our pins show. Google's logo
-// and terms stay visible (their rules); see global.css for where they sit.
+// 3D). Other cafes are Google's own cafe icons (2026-12-05: names appear as
+// you zoom in and Google thins them out when zoomed out, at no extra cost);
+// the Map ID's cloud style keeps cafes and hides other businesses. With
+// "Show other cafes" on, tapping one opens our card instead of Google's.
+// Google's logo and terms stay visible (their rules); see global.css.
 
 export interface GoogleMapHandle {
   panTo: (c: Coords) => void;
@@ -27,9 +29,11 @@ interface Props {
   pins: (MapVenue & { lat: number; lng: number })[];
   selected: string | null;
   onSelect: (v: MapVenue) => void;
-  others: OtherCafe[];
-  selectedOther: string | null;
-  onSelectOther: (o: OtherCafe) => void;
+  /** Tapping one of Google's cafe icons opens our card (the "Show other cafes" switch). */
+  othersClickable: boolean;
+  selectedOther: OtherCafe | null;
+  /** A Google place was tapped; the explorer decides whether it's a Visita cafe. */
+  onSelectPlace: (o: OtherCafe) => void;
   onMapClick: () => void;
   onLocate: (c: Coords) => void;
   here: Coords | null;
@@ -44,8 +48,6 @@ interface Props {
 // Google's zoom levels are one step closer than today's map (256 px tiles
 // against 512), so 14 here frames the city like 13 does there.
 const START_ZOOM = 14;
-/** Grey dots hide when zoomed out past the city view, so the overview stays calm. */
-const OTHERS_MIN_ZOOM = 13;
 
 export function GoogleMapView(props: Props) {
   return (
@@ -55,9 +57,18 @@ export function GoogleMapView(props: Props) {
   );
 }
 
-function MapInner({ mapId, pins, selected, onSelect, others, selectedOther, onSelectOther, onMapClick, onLocate, here, route, padding, controlsClassName, controlsPosition, handle }: Props) {
+function MapInner({ mapId, pins, selected, onSelect, othersClickable, selectedOther, onSelectPlace, onMapClick, onLocate, here, route, padding, controlsClassName, controlsPosition, handle }: Props) {
   const map = useMap();
-  const [zoom, setZoom] = useState(START_ZOOM);
+
+  const onClick = (e: MapMouseEvent) => {
+    const { placeId, latLng } = e.detail;
+    if (placeId && latLng && othersClickable) {
+      e.stop(); // No Google pop-up: our card opens instead.
+      onSelectPlace({ id: placeId, lat: latLng.lat, lng: latLng.lng });
+      return;
+    }
+    onMapClick();
+  };
 
   useImperativeHandle(
     handle,
@@ -89,25 +100,19 @@ function MapInner({ mapId, pins, selected, onSelect, others, selectedOther, onSe
         maxZoom={19}
         restriction={{ latLngBounds: { west: CDO_BOUNDS[0][0], south: CDO_BOUNDS[0][1], east: CDO_BOUNDS[1][0], north: CDO_BOUNDS[1][1] }, strictBounds: false }}
         disableDefaultUI
-        clickableIcons={false}
+        clickableIcons={othersClickable}
         gestureHandling="greedy"
         keyboardShortcuts
         colorScheme="LIGHT"
-        onClick={onMapClick}
-        onZoomChanged={(e: MapCameraChangedEvent) => setZoom(e.detail.zoom)}
+        onClick={onClick}
         className="visita-gmap size-full"
       >
-        {zoom >= OTHERS_MIN_ZOOM &&
-          others.map((o) => (
-            <AdvancedMarker key={o.id} position={o} zIndex={o.id === selectedOther ? 5 : 1} onClick={() => onSelectOther(o)} title="Cafe not on Visita yet">
-              <span
-                className={cn(
-                  "block rounded-full border-[2.5px] border-white bg-[#8A9AAB] shadow-[0_3px_6px_rgba(4,44,83,0.25)] transition-transform",
-                  o.id === selectedOther ? "size-6 bg-[#46627F] shadow-[0_0_0_5px_rgba(70,98,127,0.25)]" : "size-3.5",
-                )}
-              />
-            </AdvancedMarker>
-          ))}
+        {selectedOther && (
+          // Marks the tapped cafe while its card is open.
+          <AdvancedMarker position={selectedOther} zIndex={5} title="Selected cafe">
+            <span className="block size-6 rounded-full border-[3px] border-white bg-[#46627F] shadow-[0_0_0_6px_rgba(70,98,127,0.25)]" />
+          </AdvancedMarker>
+        )}
         {pins.map((v) => (
           <AdvancedMarker key={v.slug} position={{ lat: v.lat, lng: v.lng }} zIndex={v.slug === selected ? 30 : v.scanned ? 20 : 10}>
             <VenuePin name={v.name} scanned={v.scanned} selected={v.slug === selected} onSelect={() => onSelect(v)} />

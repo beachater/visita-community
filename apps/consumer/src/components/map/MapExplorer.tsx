@@ -10,7 +10,7 @@ import { activeFilterCount, activeFilterNames, applyFilters, EMPTY_FILTERS, filt
 import { track } from "@/lib/analytics/track";
 import { sortVenues, withDistance } from "@/lib/discovery/sort";
 import { currentPosition, formatDistance, haversineMeters, type Coords } from "@/lib/venue/distance";
-import { defaultMode, fetchOtherCafes, fetchRoute, googleMapConfig, type OtherCafe, type RouteResult, type TravelMode } from "@/lib/discovery/google";
+import { defaultMode, fetchRoute, googleMapConfig, type OtherCafe, type RouteResult, type TravelMode } from "@/lib/discovery/google";
 import { DEFAULT_SETTINGS, loadPlatformSettings, type PlatformSettings } from "@/lib/settings/platform";
 import { googleMapsUrl } from "@/lib/venue/directions";
 import { $demanded, $saved } from "@/lib/visitor/stores";
@@ -93,16 +93,7 @@ export function MapExplorer({ mode, title, lede }: Props) {
   const googleConfig = useMemo(googleMapConfig, []);
   const useGoogle = Boolean(settings?.googleMaps && googleConfig);
   const googleRef = useRef<GoogleMapHandle>(null);
-  const [others, setOthers] = useState<OtherCafe[]>([]);
   const [selectedOther, setSelectedOther] = useState<OtherCafe | null>(null);
-  useEffect(() => {
-    if (!useGoogle || !settings?.otherCafes) return;
-    const ctrl = new AbortController();
-    fetchOtherCafes(ctrl.signal).then(setOthers, (e: unknown) => {
-      if ((e as DOMException)?.name !== "AbortError") console.warn("[other-cafes] couldn't load", e);
-    });
-    return () => ctrl.abort();
-  }, [useGoogle, settings?.otherCafes]);
 
   // Directions drawn on the Google map, when "Directions on the map" is on.
   const [routeTo, setRouteTo] = useState<{ target: DirectionsTarget; from: Coords; to: Coords } | null>(null);
@@ -349,7 +340,7 @@ export function MapExplorer({ mode, title, lede }: Props) {
       aria-label="Cafe not on Visita yet"
       className={railMode ? "text-card-foreground" : "surface-raised scroll-soft pointer-events-auto max-h-full min-h-0 w-[var(--panel-w)] overflow-y-auto overscroll-contain rounded-card"}
     >
-      <OtherCafeCard key={selectedOther.id} cafe={selectedOther} distance={otherDistance} onClose={() => setSelectedOther(null)} onDirections={directionsToOther} variant="panel" />
+      <OtherCafeCard key={selectedOther.id} cafe={selectedOther} distance={otherDistance} onClose={() => setSelectedOther(null)} onDirections={directionsToOther} onNotCafe={() => setSelectedOther(null)} variant="panel" />
     </aside>
   );
   const sidePanel = detailsPanel || otherPanel;
@@ -381,7 +372,7 @@ export function MapExplorer({ mode, title, lede }: Props) {
         <HomeRail
           search={(wide) => <SearchBar venues={venues} onPick={select} rail wide={wide} />}
           details={sidePanel}
-          showOtherCafes={useGoogle && Boolean(settings?.otherCafes) && others.length > 0}
+          showOtherCafes={useGoogle && Boolean(settings?.otherCafes)}
           onBack={closeAll}
           matches={matches}
           total={venues.length}
@@ -408,9 +399,14 @@ export function MapExplorer({ mode, title, lede }: Props) {
           pins={pins}
           selected={selected}
           onSelect={select}
-          others={settings.otherCafes ? others : []}
-          selectedOther={selectedOther?.id ?? null}
-          onSelectOther={selectOther}
+          othersClickable={settings.otherCafes}
+          selectedOther={selectedOther}
+          onSelectPlace={(o) => {
+            // Google's icon for a cafe that's on Visita opens the Visita card.
+            const venue = venues.find((v) => v.googlePlaceId === o.id);
+            if (venue) select(venue);
+            else selectOther(o);
+          }}
           onMapClick={closeAll}
           onLocate={setHere}
           here={routeTo ? routeTo.from : here}
@@ -525,7 +521,7 @@ export function MapExplorer({ mode, title, lede }: Props) {
         {selectedOther && !desktop && !routeTo && (
           <div className="flex justify-center sm:justify-start">
             <div className="w-full max-w-md">
-              <OtherCafeCard key={selectedOther.id} cafe={selectedOther} distance={otherDistance} onClose={() => setSelectedOther(null)} onDirections={directionsToOther} variant="card" />
+              <OtherCafeCard key={selectedOther.id} cafe={selectedOther} distance={otherDistance} onClose={() => setSelectedOther(null)} onDirections={directionsToOther} onNotCafe={() => setSelectedOther(null)} variant="card" />
             </div>
           </div>
         )}

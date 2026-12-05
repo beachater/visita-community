@@ -16,11 +16,13 @@ interface Props {
   distance: string | null;
   onClose: () => void;
   onDirections: (details: OtherCafeDetails) => void;
+  /** The tapped icon wasn't a cafe (Google's other icons are tappable too). */
+  onNotCafe: () => void;
   /** The computer panel shows the photo; the phone card stays short. */
   variant: "panel" | "card";
 }
 
-export function OtherCafeCard({ cafe, distance, onClose, onDirections, variant }: Props) {
+export function OtherCafeCard({ cafe, distance, onClose, onDirections, onNotCafe, variant }: Props) {
   const [details, setDetails] = useState<OtherCafeDetails | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -29,11 +31,12 @@ export function OtherCafeCard({ cafe, distance, onClose, onDirections, variant }
     setDetails(null);
     setFailed(false);
     fetchOtherCafe(cafe.id, ctrl.signal)
-      .then(setDetails)
+      .then((d) => (d.isCafe ? setDetails(d) : onNotCafe()))
       .catch((e: unknown) => {
         if ((e as DOMException)?.name !== "AbortError") setFailed(true);
       });
     return () => ctrl.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cafe.id]);
 
   const panel = variant === "panel";

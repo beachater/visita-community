@@ -34,7 +34,7 @@ interface Props {
   lede?: string;
   /** The desktop filter panel is open beside the card. */
   filtersOpen?: boolean;
-  /** Google map with other cafes on: the key explains the grey dots. */
+  /** Google map with other cafes on: the key explains Google's cafe icons. */
   showOtherCafes?: boolean;
 }
 
@@ -136,7 +136,7 @@ export function HomeRail(props: Props) {
         <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
           <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-verified" aria-hidden="true" />Amber pin: step inside in 3D</span>
           <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-foreground" aria-hidden="true" />Navy pin: details only</span>
-          {props.showOtherCafes && <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-[#8A9AAB]" aria-hidden="true" />Grey dot: not on Visita yet</span>}
+          {props.showOtherCafes && <span className="inline-flex items-center gap-1.5"><Coffee className="size-3 text-[#6B7C8C]" aria-hidden="true" />Cafe icons: not on Visita yet, tap for details</span>}
         </p>
       </div>
 

@@ -1,7 +1,7 @@
 import type { Coords } from "../venue/distance";
 
 // Browser side of the Google map (approved 2026-12-05): the key and Map ID
-// built into the page, and the Worker routes for other cafes and routes.
+// built into the page, and the Worker routes for other cafes' details and routes.
 
 /** The browser key and Map ID, or null when this build has no Google map. */
 export function googleMapConfig(): { apiKey: string; mapId: string } | null {
@@ -10,10 +10,12 @@ export function googleMapConfig(): { apiKey: string; mapId: string } | null {
   return apiKey && mapId ? { apiKey, mapId } : null;
 }
 
+/** A cafe on Google that isn't on Visita: its place id and where it was tapped. */
 export type OtherCafe = { id: string; lat: number; lng: number };
 
 export type OtherCafeDetails = {
   id: string;
+  isCafe: boolean;
   name: string;
   rating: number | null;
   ratingCount: number | null;
@@ -33,10 +35,6 @@ async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
   const res = await fetch(url, { signal });
   if (!res.ok) throw new Error(`${res.status}`);
   return (await res.json()) as T;
-}
-
-export async function fetchOtherCafes(signal?: AbortSignal): Promise<OtherCafe[]> {
-  return (await getJson<{ cafes: OtherCafe[] }>("/api/other-cafes.json", signal)).cafes;
 }
 
 export function fetchOtherCafe(id: string, signal?: AbortSignal): Promise<OtherCafeDetails> {

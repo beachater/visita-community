@@ -3,12 +3,10 @@
 // browser. Field masks ask only for what we show: Google bills each request
 // at the dearest field it returns (decided 2026-12-05).
 //
-// What we may keep (Google Maps Platform terms): place ids indefinitely,
-// coordinates for at most 30 days. Names, ratings, hours and photos are only
-// ever passed straight through to the visitor, never stored.
+// Nothing from Google is stored: a cafe's details and routes are passed
+// straight through to the visitor (Google Maps Platform terms).
 
 export type LatLng = { lat: number; lng: number };
-export type Rect = { south: number; west: number; north: number; east: number };
 
 const PLACES = "https://places.googleapis.com/v1";
 const ROUTES = "https://routes.googleapis.com/directions/v2:computeRoutes";
@@ -33,90 +31,12 @@ async function google<T>(url: string, key: string, fieldMask: string, init: Requ
 }
 
 // ---------------------------------------------------------------------------
-// Collecting the other cafes: Text Search over a grid of rectangles.
-
-/** Split a rectangle into n × n smaller ones. */
-export function grid(r: Rect, n: number): Rect[] {
-  const dLat = (r.north - r.south) / n;
-  const dLng = (r.east - r.west) / n;
-  const out: Rect[] = [];
-  for (let i = 0; i < n; i++)
-    for (let j = 0; j < n; j++)
-      out.push({ south: r.south + i * dLat, north: r.south + (i + 1) * dLat, west: r.west + j * dLng, east: r.west + (j + 1) * dLng });
-  return out;
-}
-
-export type FoundPlace = { id: string; lat: number; lng: number };
-
-type SearchResponse = { places?: { id?: string; location?: { latitude?: number; longitude?: number } }[]; nextPageToken?: string };
-
-/** Google's place types for coffee places. */
-export const CAFE_TYPES = ["cafe", "coffee_shop"] as const;
-
-/** Text Search stops at 3 pages of 20; a full tile may be hiding more. */
-const PAGE = 20;
-const MAX_PAGES = 3;
-
-/**
- * Every cafe in the area: id and location only. A tile that fills all three
- * pages is split in four and searched again, down to `maxDepth`. `budget`
- * caps the number of Google requests (the daily quota is 200).
- */
-export async function collectCafes(
-  area: Rect,
-  key: string,
-  { tilesPerSide = 3, maxDepth = 2, budget = 150, search = textSearch }: { tilesPerSide?: number; maxDepth?: number; budget?: number; search?: typeof textSearch } = {},
-): Promise<{ places: FoundPlace[]; requests: number }> {
-  const found = new Map<string, FoundPlace>();
-  let requests = 0;
-
-  const visit = async (tile: Rect, type: string, depth: number): Promise<void> => {
-    let token: string | undefined;
-    let count = 0;
-    for (let page = 0; page < MAX_PAGES; page++) {
-      if (requests >= budget) return;
-      requests++;
-      const res = await search(tile, type, key, token);
-      for (const p of res.places ?? []) {
-        const lat = p.location?.latitude;
-        const lng = p.location?.longitude;
-        if (!p.id || typeof lat !== "number" || typeof lng !== "number") continue;
-        count++;
-        if (inside(tile, { lat, lng })) found.set(p.id, { id: p.id, lat, lng });
-      }
-      token = res.nextPageToken;
-      if (!token) break;
-    }
-    if (count >= PAGE * MAX_PAGES && depth < maxDepth) {
-      for (const sub of grid(tile, 2)) await visit(sub, type, depth + 1);
-    }
-  };
-
-  for (const type of CAFE_TYPES) for (const tile of grid(area, tilesPerSide)) await visit(tile, type, 0);
-  return { places: [...found.values()], requests };
-}
-
-const inside = (r: Rect, p: LatLng) => p.lat >= r.south && p.lat <= r.north && p.lng >= r.west && p.lng <= r.east;
-
-async function textSearch(tile: Rect, type: string, key: string, pageToken?: string): Promise<SearchResponse> {
-  return google<SearchResponse>(`${PLACES}/places:searchText`, key, "places.id,places.location,nextPageToken", {
-    method: "POST",
-    body: JSON.stringify({
-      textQuery: type === "coffee_shop" ? "coffee shop" : "cafe",
-      includedType: type,
-      strictTypeFiltering: true,
-      pageSize: PAGE,
-      locationRestriction: { rectangle: { low: { latitude: tile.south, longitude: tile.west }, high: { latitude: tile.north, longitude: tile.east } } },
-      ...(pageToken ? { pageToken } : {}),
-    }),
-  });
-}
-
-// ---------------------------------------------------------------------------
-// One other cafe, when a visitor taps its grey pin.
+// One other cafe, when a visitor taps Google's icon for it.
 
 export type OtherCafeDetails = {
   id: string;
+  /** Google files it as a coffee place. Other icons (a mall, a hospital) are tappable too, so the map checks. */
+  isCafe: boolean;
   name: string;
   rating: number | null;
   ratingCount: number | null;
@@ -132,6 +52,7 @@ export type OtherCafeDetails = {
 
 type DetailsResponse = {
   id?: string;
+  types?: string[];
   displayName?: { text?: string };
   rating?: number;
   userRatingCount?: number;
@@ -144,6 +65,7 @@ type DetailsResponse = {
 
 const DETAILS_FIELDS = [
   "id",
+  "types",
   "displayName",
   "rating",
   "userRatingCount",
@@ -154,6 +76,9 @@ const DETAILS_FIELDS = [
   "googleMapsUri",
   "photos",
 ].join(",");
+
+/** Google place types that count as a cafe. */
+export const CAFE_TYPES = new Set(["cafe", "coffee_shop", "coffee_roastery", "coffee_stand", "tea_house", "cafeteria"]);
 
 export const PLACE_ID = /^[A-Za-z0-9_-]{10,300}$/;
 
@@ -172,6 +97,7 @@ export async function placeDetails(id: string, key: string): Promise<OtherCafeDe
   }
   return {
     id: d.id ?? id,
+    isCafe: (d.types ?? []).some((t) => CAFE_TYPES.has(t)),
     name: d.displayName?.text ?? "Cafe",
     rating: d.rating ?? null,
     ratingCount: d.userRatingCount ?? null,

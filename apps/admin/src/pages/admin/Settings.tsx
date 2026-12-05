@@ -17,12 +17,6 @@ interface Settings {
   updated_at: string;
 }
 
-interface OtherCafesStatus {
-  count: number;
-  finishedAt: string | null;
-  error: string | null;
-}
-
 const COLUMNS = "google_maps, other_cafes, in_app_directions, updated_at";
 
 const SWITCHES: { flag: Flag; title: string; help: string; on: string; off: string }[] = [
@@ -36,7 +30,7 @@ const SWITCHES: { flag: Flag; title: string; help: string; on: string; off: stri
   {
     flag: "other_cafes",
     title: "Show other cafes",
-    help: "Grey pins for cafes on Google that aren't on Visita yet, with a short card when tapped. Needs Google Maps on.",
+    help: "Google's cafe icons (cafes not on Visita yet) open a short Visita card with their rating, hours and photo from Google, and an invitation for the owner. Needs Google Maps on.",
     on: "Other cafes turned on",
     off: "Other cafes turned off",
   },
@@ -53,7 +47,6 @@ const when = (iso: string) => new Date(iso).toLocaleString("en-PH", { timeZone: 
 
 export function Settings() {
   const [settings, setSettings] = useState<Settings | null>(null);
-  const [others, setOthers] = useState<OtherCafesStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState<Flag | null>(null);
 
@@ -66,11 +59,6 @@ export function Settings() {
       return;
     }
     setSettings(data);
-    const [{ count }, { data: refresh }] = await Promise.all([
-      supabase.from("other_cafes").select("place_id", { count: "exact", head: true }),
-      supabase.from("other_cafes_refresh").select("finished_at, error").maybeSingle(),
-    ]);
-    setOthers({ count: count ?? 0, finishedAt: refresh?.finished_at ?? null, error: refresh?.error ?? null });
   }, []);
 
   useEffect(() => {
@@ -145,14 +133,6 @@ export function Settings() {
               );
             })}
           </div>
-          {others && (
-            <p className="rounded-2xl bg-accent px-4 py-3 text-sm">
-              Other cafes in Cagayan de Oro: <b>{others.count}</b>
-              {others.finishedAt ? ` · last collected ${when(others.finishedAt)}` : " · not collected yet"}. The list refreshes itself every 25 days while the
-              map is in use.
-              {others.error && <span className="mt-1 block text-destructive">The last collection failed: {others.error}</span>}
-            </p>
-          )}
           <p className="text-xs text-muted-foreground">Last changed {when(settings.updated_at)}</p>
         </section>
       )}

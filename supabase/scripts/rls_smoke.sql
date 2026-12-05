@@ -851,38 +851,5 @@ do $$ begin assert (select google_maps and other_cafes from public.platform_sett
 select pg_temp.pass('admins change the Google map switches');
 reset role;
 
--- Other cafes (grey pins): Google data, served only by the Worker. Admins read
--- the list and its status; nobody else reads or writes it through the API.
-insert into public.other_cafes (place_id, lat, lng, fetched_at) values
-  ('ChIJfreshfreshfresh', 8.48, 124.65, now()),
-  ('ChIJstalestalestale', 8.49, 124.66, now() - interval '31 days');
-set local role anon;
-set local request.jwt.claims = '{"role":"anon"}';
-select pg_temp.expect_error($q$select * from public.other_cafes$q$, 'anon cannot read other cafes');
-select pg_temp.expect_error($q$insert into public.other_cafes (place_id, lat, lng) values ('ChIJanonanonanon', 8, 124)$q$, 'anon cannot add other cafes');
-reset role;
-set local role authenticated;
-set local request.jwt.claims = '{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}';
-do $$ begin
-  assert (select count(*) from public.other_cafes) = 0, 'a visitor read other cafes';
-  assert (select count(*) from public.other_cafes_refresh) = 0, 'a visitor read the other cafes status';
-end $$;
-select pg_temp.expect_error($q$insert into public.other_cafes (place_id, lat, lng) values ('ChIJuseruseruser', 8, 124)$q$, 'visitors cannot add other cafes');
-select pg_temp.expect_error($q$select public.purge_stale_other_cafes()$q$, 'visitors cannot run the purge');
-reset role;
-set local role authenticated;
-set local request.jwt.claims = '{"sub":"33333333-3333-3333-3333-333333333333","role":"authenticated"}';
-do $$ begin
-  assert (select count(*) from public.other_cafes) = 2, 'admin could not read other cafes';
-  assert (select count(*) from public.other_cafes_refresh) = 1, 'admin could not read the other cafes status';
-end $$;
-select pg_temp.expect_error($q$delete from public.other_cafes$q$, 'admins cannot delete other cafes through the API');
-reset role;
-select public.purge_stale_other_cafes();
-do $$ begin
-  assert (select array_agg(place_id) from public.other_cafes) = array['ChIJfreshfreshfresh'], 'purge should drop coordinates older than 30 days';
-end $$;
-select pg_temp.pass('other cafes: admin-only reads, 30-day purge');
-
 rollback;
 \echo ALL RLS SMOKE TESTS PASSED
