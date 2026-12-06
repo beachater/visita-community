@@ -151,7 +151,8 @@ export function Dock({ scanned, topPicks, saved, matches, filters, filterOptions
         >
           <span className="h-1.5 w-10 rounded-full bg-border" aria-hidden="true" />
         </button>
-        {head && <div className="grid min-w-0 gap-2.5 px-3.5">{head}</div>}
+        {/* minmax(0, 1fr): the search row can shrink to the sheet, so Cancel and results never run off the edge. */}
+        {head && <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2.5 px-3.5">{head}</div>}
         {/* With search on top (phone home), folding slides the cards away
             under it instead of jumping (motion audit 2026-12-06). */}
         {head ? (
