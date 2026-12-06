@@ -36,6 +36,9 @@ export interface DetailsCafe {
   menu: MenuItem[];
   /** Map venues can be unscanned; walkthrough cafes always are scanned. */
   scanned?: boolean;
+  /** For showing Check in only near the cafe. */
+  lat?: number | null;
+  lng?: number | null;
   /** Owner-written "About this cafe". */
   description?: string | null;
 }
@@ -237,8 +240,8 @@ export function CafeDetails({ cafe, definitions, tone, showName = true, onClose,
       {/* Hours, folded: open or closed first, the week on tap. */}
       <HoursFold hours={cafe.hours} tone={tone} />
 
-      {/* Check in (UI first, approved 2026-12-06): local dev, sample numbers. */}
-      {VISITS_PREVIEW && <CheckInCard slug={cafe.slug} tone={tone} />}
+      {/* Check in (UI first, approved 2026-12-06): only near the cafe; local dev, sample numbers. */}
+      {VISITS_PREVIEW && <CheckInCard slug={cafe.slug} lat={cafe.lat ?? null} lng={cafe.lng ?? null} tone={tone} />}
 
       {/* The cafe's own words, right after the room; marked as theirs. */}
       {cafe.description && (

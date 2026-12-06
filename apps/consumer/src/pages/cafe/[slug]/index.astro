@@ -109,7 +109,7 @@ const title = "font-display text-[1.1875rem] leading-tight sm:text-[1.375rem]";
       <!-- Hours, folded: open or closed first, the week on tap (approved 2026-12-06). -->
       <div class:list={[card, "card-part grid gap-3 max-sm:p-4"]}>
         <HoursFold client:load hours={hours} fullDayNames />
-        {VISITS_PREVIEW && <CheckInCard client:load slug={cafe.slug} />}
+        {VISITS_PREVIEW && <CheckInCard client:load slug={cafe.slug} lat={cafe.lat} lng={cafe.lng} />}
       </div>
 
       {cafe.description && (

@@ -4,6 +4,8 @@
 // Backend later: check_ins (already in the database: distance only, never
 // your position) plus a verify step and the check-in points rule.
 
+import { haversineMeters, type Coords } from "../venue/distance";
+
 export const VISITS_PREVIEW = import.meta.env.DEV;
 
 export interface VisitStats {
@@ -34,6 +36,12 @@ export const SAMPLE_VISITS: Visit[] = [
 
 /** Check-in shows within this distance of the cafe. */
 export const CHECK_IN_RADIUS_M = 150;
+
+/** Close enough to the cafe for Check in to show. */
+export function isNearCafe(here: Coords, cafe: { lat: number | null; lng: number | null }, radius = CHECK_IN_RADIUS_M): boolean {
+  if (cafe.lat === null || cafe.lng === null) return false;
+  return haversineMeters(here, { lat: cafe.lat, lng: cafe.lng }) <= radius;
+}
 
 /** "12th", "3rd" … */
 export function ordinal(n: number): string {

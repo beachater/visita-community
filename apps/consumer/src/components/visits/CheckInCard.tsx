@@ -1,18 +1,51 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, Loader2, MapPin } from "lucide-react";
 import { cn } from "@visita/ui/utils";
 import { openReviewSheet } from "@/lib/reviews/open";
-import { afterCheckIn, ordinal, SAMPLE_STATS, SAMPLE_VISITS } from "@/lib/visits/preview";
+import { currentPosition, locationAlreadyAllowed } from "@/lib/venue/distance";
+import { afterCheckIn, isNearCafe, ordinal, SAMPLE_STATS, SAMPLE_VISITS } from "@/lib/visits/preview";
 
-// "Are you here?" (approved 2026-12-06, boards CkButton, CkDone). The real
-// one shows only within ~150 m and checks location once, keeping only the
-// distance. UI first: sample numbers, location isn't checked.
+// "Are you here?" (approved 2026-12-06, boards CkButton, CkDone). Shows only
+// when you're within 150 m of the cafe: if location is already allowed for
+// Visita, it's read quietly on the device (never sent); otherwise the card
+// stays hidden rather than asking. ?near=1 shows it anyway in local dev, for
+// testing away from the cafe. UI first: sample numbers after checking in.
 
-export function CheckInCard({ slug, tone = "light" }: { slug: string; tone?: "light" | "dark" }) {
+interface Props {
+  slug: string;
+  lat: number | null;
+  lng: number | null;
+  tone?: "light" | "dark";
+}
+
+export function CheckInCard({ slug, lat, lng, tone = "light" }: Props) {
+  const [near, setNear] = useState(false);
   const [step, setStep] = useState<"idle" | "checking" | "done">("idle");
+
+  useEffect(() => {
+    let live = true;
+    if (import.meta.env.DEV && new URLSearchParams(window.location.search).has("near")) {
+      setNear(true);
+      return;
+    }
+    void (async () => {
+      if (lat === null || lng === null || !(await locationAlreadyAllowed())) return;
+      try {
+        const here = await currentPosition();
+        if (live) setNear(isNearCafe(here, { lat, lng }));
+      } catch {
+        // Location unavailable: stay hidden.
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [lat, lng]);
   const dark = tone === "dark";
   const here = SAMPLE_VISITS.find((v) => v.slug === slug)?.visits ?? 0;
   const result = afterCheckIn(SAMPLE_STATS, here);
+
+  if (!near) return null;
 
   const checkIn = () => {
     setStep("checking");
@@ -59,7 +92,7 @@ export function CheckInCard({ slug, tone = "light" }: { slug: string; tone?: "li
           </button>
         </div>
       )}
-      <p className={cn("text-[0.6875rem]", dark ? "text-white/55" : "text-muted-foreground")}>Preview: sample numbers, your location isn't checked yet.</p>
+      <p className={cn("text-[0.6875rem]", dark ? "text-white/55" : "text-muted-foreground")}>Preview: you're near this cafe; the numbers after checking in are samples.</p>
     </section>
   );
 }
