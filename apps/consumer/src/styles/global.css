@@ -302,7 +302,7 @@
 }
 
 /* Walkthrough controls fade in just after the loader fades out (motion audit 2026-12-06). */
-.walk-controls-in > * { animation: fade-in 220ms var(--ease-out-soft) 120ms both; }
+.walk-controls-in > * { animation: fade-in 300ms var(--ease-out-soft) 160ms both; }
 
 /* Map buttons and credit glide to their new height as the sheet or a card changes (motion audit 2026-12-06). */
 .map-home-controls, .map-home .maplibregl-ctrl-bottom-right { transition: bottom var(--motion-base) var(--ease-out-soft), opacity var(--motion-fast); }

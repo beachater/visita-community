@@ -26,7 +26,7 @@ export function useReducedMotion(): boolean {
  * and its state: "open" while shown, "closed" during the exit (style it with
  * data-[state=closed]:…), then unmounts after `exitMs`. Reduced motion: at once.
  */
-export function usePresence(open: boolean, exitMs = 160): { mounted: boolean; state: "open" | "closed" } {
+export function usePresence(open: boolean, exitMs = 220): { mounted: boolean; state: "open" | "closed" } {
   const reduce = useReducedMotion();
   const [mounted, setMounted] = useState(open);
   useEffect(() => {

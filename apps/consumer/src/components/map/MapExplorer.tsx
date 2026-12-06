@@ -74,7 +74,7 @@ export function MapExplorer({ mode, title, lede }: Props) {
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
   const [showUnknown, setShowUnknown] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const filterPanel = usePresence(filtersOpen, 160);
+  const filterPanel = usePresence(filtersOpen, 220);
   const [openNow, setOpenNow] = useState(false);
   const [threeDOnly, setThreeDOnly] = useState(false);
   const [cardHeight, setCardHeight] = useState(0);
@@ -146,7 +146,7 @@ export function MapExplorer({ mode, title, lede }: Props) {
   const selectedVenue = venues.find((v) => v.slug === selected) ?? null;
   const sheetVenue = useLatest(selectedVenue);
   const cardVenue = useLatest(selectedVenue);
-  const pinCard = usePresence(Boolean(selectedVenue && !desktop && !routeTo), 160);
+  const pinCard = usePresence(Boolean(selectedVenue && !desktop && !routeTo), 220);
   const anySelected = Boolean(selectedVenue || selectedOther);
   const selectedDistance = selectedVenue ? (withDistance([selectedVenue], here)[0]?.distance ?? null) : null;
   useEffect(() => {
@@ -172,7 +172,7 @@ export function MapExplorer({ mode, title, lede }: Props) {
   }, [venues, walkthrough]);
   // The 3D screen fades out before it unmounts; the sign-in gate keeps its cafe while it slides away.
   const shownWalkthrough = useLatest(walkthroughCafe);
-  const walkthroughShown = usePresence(Boolean(walkthroughCafe), 240);
+  const walkthroughShown = usePresence(Boolean(walkthroughCafe), 300);
   const gateFor = useLatest(signInFor);
 
   // Which filters were on when a venue was opened (PRD 4.4 "which filters brought people in").
@@ -190,7 +190,7 @@ export function MapExplorer({ mode, title, lede }: Props) {
     track("profile_view", v.id, withFilters());
     if (pinnable(v)) {
       // Land the pin clear of the card or panel (motion audit 2026-12-06); MapLibre skips the glide under reduced motion.
-      mapRef.current?.easeTo({ center: [v.lng, v.lat], padding: paddingRef.current, duration: 420, easing: easeOutSoft });
+      mapRef.current?.easeTo({ center: [v.lng, v.lat], padding: paddingRef.current, duration: 560, easing: easeOutSoft });
       googleRef.current?.panTo({ lat: v.lat, lng: v.lng });
     }
   }, []);
@@ -255,7 +255,7 @@ export function MapExplorer({ mode, title, lede }: Props) {
   // Phone home (option D, approved 2026-12-06, Apple Maps style): search with
   // your picture, then the quick filters, as the first two rows of the cafe
   // sheet. The top of the screen is just the map and the Visita chip.
-  const sheetChip = "inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-muted px-3.5 text-sm font-medium transition-colors duration-150";
+  const sheetChip = "inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-muted px-3.5 text-sm font-medium transition-colors duration-200";
   const [sheetSearching, setSheetSearchingNow] = useState(false);
   // The sheet grows to full height with a View Transition where supported (motion audit 2026-12-06);
   // elsewhere, and under reduced motion, it just switches.
@@ -541,7 +541,7 @@ export function MapExplorer({ mode, title, lede }: Props) {
       >
         {routeTo && !desktop && (
           <div className="flex justify-center sm:justify-start">
-            <div className="w-full max-w-md animate-in fade-in-0 slide-in-from-bottom-4 duration-220 ease-out-soft">
+            <div className="w-full max-w-md animate-in fade-in-0 slide-in-from-bottom-4 duration-300 ease-out-soft">
               <RouteCard
                 name={routeTo.target.name}
                 mode={routeMode}
@@ -557,7 +557,7 @@ export function MapExplorer({ mode, title, lede }: Props) {
         )}
         {selectedOther && !desktop && !routeTo && (
           <div className="flex justify-center sm:justify-start">
-            <div key={selectedOther.id} className="w-full max-w-md animate-in fade-in-0 slide-in-from-bottom-4 duration-220 ease-out-soft">
+            <div key={selectedOther.id} className="w-full max-w-md animate-in fade-in-0 slide-in-from-bottom-4 duration-300 ease-out-soft">
               <OtherCafeCard key={selectedOther.id} cafe={selectedOther} distance={otherDistance} onClose={() => setSelectedOther(null)} onDirections={directionsToOther} onNotCafe={() => setSelectedOther(null)} variant="card" />
             </div>
           </div>
@@ -568,7 +568,7 @@ export function MapExplorer({ mode, title, lede }: Props) {
             <div
               key={cardVenue.slug}
               data-state={pinCard.state}
-              className="w-full max-w-md animate-in fade-in-0 slide-in-from-bottom-4 duration-220 ease-out-soft data-[state=closed]:pointer-events-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:slide-out-to-bottom-2 data-[state=closed]:duration-160 data-[state=closed]:ease-in-soft data-[state=closed]:fill-mode-forwards"
+              className="w-full max-w-md animate-in fade-in-0 slide-in-from-bottom-4 duration-300 ease-out-soft data-[state=closed]:pointer-events-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:slide-out-to-bottom-2 data-[state=closed]:duration-220 data-[state=closed]:ease-in-soft data-[state=closed]:fill-mode-forwards"
             >
               <PinCard
                 venue={cardVenue}

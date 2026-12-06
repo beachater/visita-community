@@ -38,7 +38,7 @@ export function SignInToStepInside({ open, onOpenChange, cafeName, slug }: Props
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         showCloseButton={false}
-        className="gap-4 p-6 sm:max-w-[460px] sm:p-8 max-sm:top-auto max-sm:bottom-0 max-sm:max-w-full max-sm:translate-y-0 max-sm:rounded-b-none max-sm:pt-3 max-sm:pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] max-sm:data-[state=open]:duration-320 max-sm:data-[state=open]:ease-sheet max-sm:data-[state=open]:zoom-in-100 max-sm:data-[state=open]:slide-in-from-bottom max-sm:data-[state=closed]:zoom-out-100 max-sm:data-[state=closed]:slide-out-to-bottom"
+        className="gap-4 p-6 sm:max-w-[460px] sm:p-8 max-sm:top-auto max-sm:bottom-0 max-sm:max-w-full max-sm:translate-y-0 max-sm:rounded-b-none max-sm:pt-3 max-sm:pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] max-sm:data-[state=open]:duration-420 max-sm:data-[state=open]:ease-sheet max-sm:data-[state=open]:zoom-in-100 max-sm:data-[state=open]:slide-in-from-bottom max-sm:data-[state=closed]:zoom-out-100 max-sm:data-[state=closed]:slide-out-to-bottom"
       >
         <span className="mx-auto h-1.5 w-10 rounded-full bg-border sm:hidden" aria-hidden="true" />
         <div className="relative grid h-[150px] place-items-center overflow-hidden rounded-[1.25rem] sm:h-[170px]" style={ROOM_BG} aria-hidden="true">

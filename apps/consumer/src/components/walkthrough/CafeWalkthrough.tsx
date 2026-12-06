@@ -80,7 +80,7 @@ export function CafeWalkthrough({ cafe, definitions }: Props) {
   }, [stage]);
 
   // Fades out before unmounting (motion audit 2026-12-06).
-  const screen = usePresence(stage === "open", 240);
+  const screen = usePresence(stage === "open", 300);
 
   return (
     <>
