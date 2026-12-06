@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { ImagePlus, Star, Trash2, X } from "lucide-react";
 import { BottomSheet } from "@visita/ui/bottom-sheet";
 import { Button } from "@visita/ui/button";
@@ -10,6 +10,8 @@ import { WRITE_REVIEW_EVENT } from "@/lib/reviews/open";
 import { PHOTO_UPLOAD_TIMEOUT_MS, photoFailureMessage } from "@/lib/reviews/photo-errors";
 import { publicApiMessage } from "@/lib/errors/public-message";
 import { resizeToJpeg } from "@visita/uploads/resize";
+import type { ReviewPointsNotice } from "@/lib/points/model";
+import { PointsEarned } from "../points/PointsEarned";
 
 // PRD 4.3: write or edit your review of a cafe: 1–5 stars, text and an
 // optional photo. Signed-out visitors can start writing; the draft is kept
@@ -33,6 +35,30 @@ interface Props {
 interface Draft {
   rating: number;
   body: string;
+}
+
+// Points for posting or deleting a review (approved 2026-12-06): the ledger's
+// newest row is noted before saving, then what the save added is asked for
+// and kept across the reload that follows so the card shows after.
+const EARNED_KEY = "visita:points-earned";
+
+async function ledgerCursor(): Promise<number | null> {
+  try {
+    const res = await fetch("/api/points/review");
+    return res.ok ? (((await res.json()) as { after?: number }).after ?? null) : null;
+  } catch {
+    return null;
+  }
+}
+
+async function fetchNotice(slug: string, action: "post" | "delete", after: number): Promise<ReviewPointsNotice | null> {
+  try {
+    const res = await fetch(`/api/points/review?slug=${encodeURIComponent(slug)}&action=${action}&after=${after}`);
+    if (!res.ok) return null;
+    return ((await res.json()) as { notice: ReviewPointsNotice | null }).notice;
+  } catch {
+    return null;
+  }
 }
 
 const draftKey = (slug: string) => `visita:review-draft:${slug}`;
@@ -73,6 +99,21 @@ export function ReviewSheet({ slug, cafeName, signedIn, loginHref, existing, onS
   const [savedId, setSavedId] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [earned, setEarned] = useState<ReviewPointsNotice | null>(null);
+  const cursor = useRef<number | null>(null);
+  const closeEarned = useCallback(() => setEarned(null), []);
+  useEffect(() => {
+    try {
+      const saved = sessionStorage.getItem(EARNED_KEY);
+      if (saved) {
+        sessionStorage.removeItem(EARNED_KEY);
+        const notice = JSON.parse(saved) as ReviewPointsNotice;
+        if (notice && typeof notice === "object" && "kind" in notice) setEarned(notice);
+      }
+    } catch {
+      // Storage blocked or a bad value: no card.
+    }
+  }, []);
   const textId = useId();
 
   useEffect(() => {
@@ -141,8 +182,20 @@ export function ReviewSheet({ slug, cafeName, signedIn, loginHref, existing, onS
     return false;
   };
 
-  const finish = () => {
+  const finish = async (deleted = false) => {
     writeDraft(slug, null);
+    // A new review, a first photo or a delete can change points; other edits can't.
+    const ask = deleted || !existing || (photo !== null && !existing.photoUrl);
+    const notice = signedIn && ask && cursor.current !== null ? await fetchNotice(slug, deleted ? "delete" : "post", cursor.current) : null;
+    if (notice) {
+      if (onSaved) setEarned(notice);
+      else
+        try {
+          sessionStorage.setItem(EARNED_KEY, JSON.stringify(notice));
+        } catch {
+          // Storage blocked: no card after the reload.
+        }
+    }
     if (onSaved) {
       setOpen(false);
       onSaved();
@@ -161,6 +214,8 @@ export function ReviewSheet({ slug, cafeName, signedIn, loginHref, existing, onS
       return;
     }
     setStatus("saving");
+    // A retry after a failed photo keeps the first cursor, so the review's own points still count.
+    if (!savedId) cursor.current = await ledgerCursor();
     try {
       // A retry after a failed photo re-sends the text too (PATCH), so edits
       // made meanwhile are kept.
@@ -171,7 +226,7 @@ export function ReviewSheet({ slug, cafeName, signedIn, loginHref, existing, onS
         return;
       }
       setSavedId(data.id);
-      if (await uploadPhoto(data.id)) finish();
+      if (await uploadPhoto(data.id)) await finish();
     } catch {
       setError("You're offline. Your review is kept here; try again when you're connected.");
     } finally {
@@ -186,9 +241,10 @@ export function ReviewSheet({ slug, cafeName, signedIn, loginHref, existing, onS
     }
     setStatus("deleting");
     setError(null);
+    cursor.current = await ledgerCursor();
     try {
       const { ok, data } = await send("DELETE", { slug });
-      if (ok) finish();
+      if (ok) await finish(true);
       else setError(publicApiMessage(data.error, "Couldn't delete your review. Try again."));
     } catch {
       setError("You're offline. Try again when you're connected.");
@@ -211,6 +267,8 @@ export function ReviewSheet({ slug, cafeName, signedIn, loginHref, existing, onS
   const label = existing ? "Edit your review" : "Write a review";
 
   return (
+    <>
+    {earned && <PointsEarned notice={earned} onClose={closeEarned} />}
     <BottomSheet
       open={open}
       onOpenChange={setOpen}
@@ -317,5 +375,6 @@ export function ReviewSheet({ slug, cafeName, signedIn, loginHref, existing, onS
         </div>
       </div>
     </BottomSheet>
+    </>
   );
 }

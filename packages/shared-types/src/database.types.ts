@@ -459,24 +459,30 @@ export type Database = {
           google_maps: boolean
           in_app_directions: boolean
           other_cafes: boolean
+          points_enabled: boolean
           updated_at: string
           updated_by: string | null
+          vouchers_enabled: boolean
         }
         Insert: {
           id?: boolean
           google_maps?: boolean
           in_app_directions?: boolean
           other_cafes?: boolean
+          points_enabled?: boolean
           updated_at?: string
           updated_by?: string | null
+          vouchers_enabled?: boolean
         }
         Update: {
           id?: boolean
           google_maps?: boolean
           in_app_directions?: boolean
           other_cafes?: boolean
+          points_enabled?: boolean
           updated_at?: string
           updated_by?: string | null
+          vouchers_enabled?: boolean
         }
         Relationships: [
           {
@@ -493,7 +499,9 @@ export type Database = {
           amount: number
           created_at: string
           id: number
+          note: string | null
           reason: Database["public"]["Enums"]["point_reason"]
+          reverses: number | null
           source_id: string | null
           user_id: string
         }
@@ -501,7 +509,9 @@ export type Database = {
           amount: number
           created_at?: string
           id?: never
+          note?: string | null
           reason: Database["public"]["Enums"]["point_reason"]
+          reverses?: number | null
           source_id?: string | null
           user_id: string
         }
@@ -509,11 +519,20 @@ export type Database = {
           amount?: number
           created_at?: string
           id?: never
+          note?: string | null
           reason?: Database["public"]["Enums"]["point_reason"]
+          reverses?: number | null
           source_id?: string | null
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "point_events_reverses_fkey"
+            columns: ["reverses"]
+            isOneToOne: true
+            referencedRelation: "point_events"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "point_events_user_id_fkey"
             columns: ["user_id"]
@@ -522,6 +541,30 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      point_rules: {
+        Row: {
+          daily_limit: number | null
+          enabled: boolean
+          points: number
+          reason: Database["public"]["Enums"]["point_reason"]
+          updated_at: string
+        }
+        Insert: {
+          daily_limit?: number | null
+          enabled?: boolean
+          points: number
+          reason: Database["public"]["Enums"]["point_reason"]
+          updated_at?: string
+        }
+        Update: {
+          daily_limit?: number | null
+          enabled?: boolean
+          points?: number
+          reason?: Database["public"]["Enums"]["point_reason"]
+          updated_at?: string
+        }
+        Relationships: []
       }
       profiles: {
         Row: {
@@ -1083,6 +1126,91 @@ export type Database = {
           },
         ]
       }
+      voucher_redemptions: {
+        Row: {
+          code: string
+          created_at: string
+          expires_at: string
+          id: string
+          points: number
+          used_at: string | null
+          used_by: string | null
+          user_id: string
+          voucher_id: string
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          expires_at: string
+          id?: string
+          points: number
+          used_at?: string | null
+          used_by?: string | null
+          user_id: string
+          voucher_id: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          expires_at?: string
+          id?: string
+          points?: number
+          used_at?: string | null
+          used_by?: string | null
+          user_id?: string
+          voucher_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "voucher_redemptions_voucher_id_fkey"
+            columns: ["voucher_id"]
+            isOneToOne: false
+            referencedRelation: "vouchers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      vouchers: {
+        Row: {
+          active: boolean
+          cost: number
+          created_at: string
+          created_by: string | null
+          id: string
+          stock: number
+          title: string
+          venue_id: string
+        }
+        Insert: {
+          active?: boolean
+          cost: number
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          stock: number
+          title: string
+          venue_id: string
+        }
+        Update: {
+          active?: boolean
+          cost?: number
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          stock?: number
+          title?: string
+          venue_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vouchers_venue_id_fkey"
+            columns: ["venue_id"]
+            isOneToOne: false
+            referencedRelation: "venues"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       venues: {
         Row: {
           address: string | null
@@ -1177,6 +1305,55 @@ export type Database = {
       }
     }
     Functions: {
+      admin_adjust_points: {
+        Args: { p_amount: number; p_note: string; p_user: string }
+        Returns: number
+      }
+      admin_find_visitors: {
+        Args: { p_query: string }
+        Returns: { balance: number; email: string; id: string; name: string }[]
+      }
+      admin_points_week: {
+        Args: never
+        Returns: { points: number; visitors: number }[]
+      }
+      admin_vouchers: {
+        Args: never
+        Returns: {
+          active: boolean
+          available: number
+          cost: number
+          id: string
+          stock: number
+          title: string
+          used: number
+          venue_id: string
+          venue_name: string
+        }[]
+      }
+      redeem_voucher: {
+        Args: { p_voucher: string }
+        Returns: { balance: number; code: string; expires_at: string; redemption_id: string }[]
+      }
+      refresh_my_badges: { Args: never; Returns: undefined }
+      settle_my_vouchers: { Args: never; Returns: number }
+      use_voucher_code: {
+        Args: { p_code: string; p_venue: string }
+        Returns: { status: string; title: string; visitor: string }[]
+      }
+      venue_voucher_stats: {
+        Args: { p_venue: string }
+        Returns: {
+          active: boolean
+          available: number
+          cost: number
+          id: string
+          stock: number
+          title: string
+          used: number
+        }[]
+      }
+      voucher_taken: { Args: { p_voucher: string }; Returns: number }
       publish_venue_scan: { Args: { p_scan_id: string }; Returns: undefined }
       update_published_scan_experience: { Args: { p_scan_id: string; p_experience: Json }; Returns: undefined }
       admin_billing_overview: {
@@ -1367,6 +1544,9 @@ export type Database = {
         | "award_given"
         | "award_received"
         | "admin_adjustment"
+        | "revoked"
+        | "voucher_redeem"
+        | "voucher_refund"
       referral_status: "pending" | "qualified" | "rejected"
       review_status: "visible" | "hidden"
       venue_type: "cafe" | "pickleball_court" | "function_room" | "airbnb"
@@ -1529,6 +1709,9 @@ export const Constants = {
         "award_given",
         "award_received",
         "admin_adjustment",
+        "revoked",
+        "voucher_redeem",
+        "voucher_refund",
       ],
       referral_status: ["pending", "qualified", "rejected"],
       review_status: ["visible", "hidden"],

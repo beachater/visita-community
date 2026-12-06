@@ -4,12 +4,14 @@ import { SavedList } from "../components/account/SavedList";
 import { buttonVariants } from "@visita/ui/button";
 import { cn } from "@visita/ui/utils";
 import { loginHref } from "../components/site/nav";
+import { PointsOverview } from "../components/points/PointsOverview";
+import { loadPointsSummary } from "../lib/points/server";
 
 // "You" (approved 2026-12-01): replaces "Saved" in the header. Your account
 // and your saved cafes on one page. Signed in: who you are and Sign out, then
 // the account's saved cafes. Signed out: a sign-in card, then the cafes saved
 // on this device. /saved and /me redirect here. Points and badges join this
-// page in Tier 3.
+// page (approved 2026-12-06) once an admin turns points on.
 export const prerender = false;
 
 const { user, supabase } = Astro.locals;
@@ -20,6 +22,7 @@ if (user && supabase) {
   name = data?.display_name ?? null;
   avatar = data?.avatar_url ?? null;
 }
+const points = user && supabase ? await loadPointsSummary(supabase, user.id) : null;
 const label = name ?? user?.email ?? "Visita member";
 Astro.response.headers.set("cache-control", "private, no-store");
 const card = "rounded-card bg-card p-4 shadow-card sm:p-5";
@@ -68,6 +71,8 @@ const card = "rounded-card bg-card p-4 shadow-card sm:p-5";
         </section>
       )
     }
+
+    {points && <PointsOverview client:load summary={points} />}
 
     <section aria-labelledby="saved-title" class="grid gap-3">
       <h2 id="saved-title" class="font-display text-2xl">Saved cafes</h2>

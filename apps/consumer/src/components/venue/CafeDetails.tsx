@@ -5,24 +5,23 @@ import type { AmenityDefinition, MenuItem, VenueAmenities, WeeklyHours } from "@
 import { Button } from "@visita/ui/button";
 import { cn } from "@visita/ui/utils";
 import { amenityRows } from "@/lib/venue/amenities";
-import { todaySummary, venueClock, weeklyRows } from "@/lib/venue/hours";
 import { formatPhp, scanDate } from "@/lib/venue/scan";
 import { $saved, toggleSaved } from "@/lib/visitor/stores";
 import { AccuracyCheck } from "./AccuracyCheck";
+import { HoursFold } from "./HoursFold";
 import { EventList } from "./EventList";
 import { FactGroups } from "./FactGroups";
 import { OccupancyPill } from "./OccupancyPill";
 
 // A cafe's details in the approved order (BEA-14 idea 3), shared by the
 // walkthrough's desktop panel, the phone details sheet and the desktop map:
-//   1. Is it open, and where is it?  name, labels, today's hours, address
+//   1. Who and where?                name, labels, address
 //   2. What can I do?                the buttons, passed in by the caller
-//   3. What's it like, and when?     key facts and the week's hours, then
+//   3. When, and what's it like?     hours (folded), key facts, then
 //                                    one "Help keep this accurate" button
 //   4. Events and a menu preview, when the cafe has them.
-// The panel is a size container: from 25rem wide, facts and hours sit side
-// by side and events and menu share a row; narrower (phones), everything
-// stacks and facts read as label/value rows.
+// The panel is a size container: from 25rem wide, events and menu share a
+// row; narrower (phones), everything stacks and facts read as label/value rows.
 
 export interface DetailsCafe {
   id: string;
@@ -156,16 +155,10 @@ export function CafeDetails({ cafe, definitions, tone, showName = true, onClose,
   const dark = tone === "dark";
   const now = useMinuteClock();
   const facts = useMemo(() => amenityRows(definitions, cafe.amenities), [definitions, cafe.amenities]);
-  const hours = cafe.hours ? weeklyRows(cafe.hours, true) : [];
-  const today = venueClock(now).day;
-  const summary = todaySummary(cafe.hours, now);
   const scan = scanDate(cafe.scannedAt, now);
   const scanned = cafe.scanned ?? true;
   const sectionTitle = cn("font-display text-[1.0625rem] leading-tight", dark && "text-white");
   const pill = "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold";
-  // One line when every day shares the same hours; otherwise a row per day.
-  const known = hours.filter((r) => r.text !== null);
-  const sameEveryDay = known.length === 7 && known.every((r) => r.text === known[0]!.text) ? known[0]!.text : null;
 
   return (
     <div className="@container grid gap-5 px-5 pt-5 pb-5">
@@ -194,12 +187,6 @@ export function CafeDetails({ cafe, definitions, tone, showName = true, onClose,
             </span>
           ) : (
             <span className={cn(pill, "font-medium", dark ? "bg-white/10" : "bg-muted text-muted-foreground")}>Not scanned yet</span>
-          )}
-          {summary.open !== null && (
-            <span className={cn(pill, summary.open ? (dark ? "bg-glass-positive/15 text-glass-positive" : "bg-success/10 text-success") : dark ? "bg-white/10" : "bg-muted text-muted-foreground")}>
-              <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />
-              {summary.open ? "Open now" : "Closed"}
-            </span>
           )}
           <OccupancyPill venueId={cafe.id} tone={dark ? "glass" : "light"} />
           {scanned && scan && (
@@ -243,6 +230,9 @@ export function CafeDetails({ cafe, definitions, tone, showName = true, onClose,
       {/* Tabbed, Info is one column with thin lines between its parts. */}
       {(!tabs || tab === "info") && (
       <div className={cn("grid gap-5", tabs && ["[&>*+*]:border-t [&>*+*]:pt-5", dark ? "[&>*+*]:border-white/15" : "[&>*+*]:border-accent"])}>
+      {/* Hours, folded: open or closed first, the week on tap. */}
+      <HoursFold hours={cafe.hours} tone={tone} />
+
       {/* The cafe's own words, right after the room; marked as theirs. */}
       {cafe.description && (
         <section aria-label="About this cafe" className={cn("grid gap-1.5 rounded-[1.125rem] p-3.5", dark ? "bg-white/[0.07] ring-1 ring-white/10" : "bg-muted")}>
@@ -259,49 +249,6 @@ export function CafeDetails({ cafe, definitions, tone, showName = true, onClose,
           <FactGroups rows={facts} tone={tone} />
         ) : (
           <p className={cn("text-sm", t.muted)}>Not listed yet.</p>
-        )}
-      </section>
-
-      {/* 4. Hours: a week strip with today marked, then one line or a row per day. */}
-      <section aria-label="Opening hours" className={cn("grid gap-3", !tabs && ["rounded-[1.25rem] p-4 ring-1", dark ? "ring-white/15" : "ring-accent"])}>
-        <div className="flex items-baseline justify-between gap-3">
-          <h3 className={sectionTitle}>Hours</h3>
-          {summary.note && <span className={cn("text-xs font-semibold", summary.open ? t.positive : t.muted)}>{summary.note.charAt(0).toUpperCase() + summary.note.slice(1)}</span>}
-        </div>
-        {hours.length > 0 ? (
-          <>
-            <div className="flex justify-between" aria-hidden="true">
-              {hours.map((row) => (
-                <span
-                  key={row.day}
-                  className={cn(
-                    "grid size-9 place-items-center rounded-full text-xs font-semibold",
-                    row.day === today ? (dark ? "bg-cloud text-navy" : "bg-foreground text-white") : dark ? "bg-white/[0.08]" : "bg-muted",
-                    row.text === "Closed" && row.day !== today && "line-through opacity-50",
-                  )}
-                >
-                  {row.label.charAt(0)}
-                </span>
-              ))}
-            </div>
-            {sameEveryDay ? (
-              <p className="text-sm"><b className="font-semibold">Every day</b> · {sameEveryDay}</p>
-            ) : (
-              <dl className="grid gap-1 text-sm">
-                {hours.map((row) => (
-                  <div key={row.day} className={cn("grid grid-cols-[2.75rem_1fr] gap-2", row.day === today && "font-bold")}>
-                    <dt className={row.day === today ? "" : t.muted}>
-                      {row.label.slice(0, 3)}
-                      {row.day === today && <span className="sr-only"> (today)</span>}
-                    </dt>
-                    <dd>{row.text ?? "Not listed"}</dd>
-                  </div>
-                ))}
-              </dl>
-            )}
-          </>
-        ) : (
-          <p className={cn("text-sm", t.muted)}>Hours not listed yet.</p>
         )}
       </section>
 
@@ -334,7 +281,13 @@ export function CafeDetails({ cafe, definitions, tone, showName = true, onClose,
       </div>
 
       {/* 6. Last: a quiet way to report changes. */}
-      {facts.length > 0 && <AccuracyCheck rows={facts} venueId={cafe.id} returnPath={accuracyReturnPath} tone={tone} />}
+      {/* Wrapped: in the tabbed panel each section gets a divider and top
+          padding, which would otherwise land inside the button. */}
+      {facts.length > 0 && (
+        <div>
+          <AccuracyCheck rows={facts} venueId={cafe.id} returnPath={accuracyReturnPath} tone={tone} />
+        </div>
+      )}
       </div>
       )}
     </div>

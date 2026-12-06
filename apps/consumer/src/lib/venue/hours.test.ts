@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatTime, isOpen247, isOpenAt, todaySummary, venueClock, weeklyRows } from "./hours";
+import { formatTime, groupedRows, isOpen247, isOpenAt, openProgress, todaySummary, venueClock, weeklyRows } from "./hours";
 
 // Manila is UTC+8 with no daylight saving. 2026-09-25 is a Friday.
 const at = (manilaIso: string) => new Date(`${manilaIso}+08:00`);
@@ -83,4 +83,43 @@ describe("todaySummary", () => {
     expect(todaySummary({ fri: ["18:00", "02:00"], sat: null }, at("2026-09-26T01:00"))).toEqual({ open: true, hours: "6 PM – 2 AM", note: "closes in 1 h" }));
   it("has no countdown for 24 hours", () =>
     expect(todaySummary({ fri: ["00:00", "00:00"] }, at("2026-09-25T03:00"))).toEqual({ open: true, hours: "Open 24 hours", note: "" }));
+});
+
+describe("groupedRows", () => {
+  const nine = ["09:00", "21:00"] as [string, string];
+  const late = ["09:00", "22:00"] as [string, string];
+  const sun = ["10:00", "20:00"] as [string, string];
+  const labels = (g: ReturnType<typeof groupedRows>) => g.map((r) => `${r.label}: ${r.text}`);
+
+  it("says Every day when all seven match", () => {
+    const h = { mon: nine, tue: nine, wed: nine, thu: nine, fri: nine, sat: nine, sun: nine };
+    expect(labels(groupedRows(h))).toEqual(["Every day: 9 AM – 9 PM"]);
+  });
+
+  it("groups neighbours with the same hours", () => {
+    const h = { mon: nine, tue: nine, wed: nine, thu: nine, fri: late, sat: late, sun };
+    expect(labels(groupedRows(h))).toEqual(["Mon – Thu: 9 AM – 9 PM", "Fri – Sat: 9 AM – 10 PM", "Sun: 10 AM – 8 PM"]);
+    expect(groupedRows(h, true)[0]!.label).toBe("Monday – Thursday");
+  });
+
+  it("keeps a closed day and doesn't merge across a different day", () => {
+    const h = { mon: null, tue: nine, wed: late, thu: nine, fri: nine, sat: nine, sun: nine };
+    expect(labels(groupedRows(h))).toEqual(["Mon: Closed", "Tue: 9 AM – 9 PM", "Wed: 9 AM – 10 PM", "Thu – Sun: 9 AM – 9 PM"]);
+  });
+
+  it("marks past midnight and unknown days", () => {
+    const h = { fri: ["18:00", "02:00"] as [string, string], sat: ["00:00", "00:00"] as [string, string] };
+    expect(labels(groupedRows(h))).toEqual(["Mon – Thu: Not listed", "Fri: 6 PM – 2 AM (next day)", "Sat: Open 24 hours", "Sun: Not listed"]);
+  });
+});
+
+describe("openProgress", () => {
+  const h = { sat: ["10:00", "20:00"] as [string, string], fri: ["18:00", "02:00"] as [string, string] };
+  it("is how far through today's hours it is", () => {
+    expect(openProgress(h, at("2026-12-05T15:00:00"))).toBeCloseTo(0.5);
+    expect(openProgress(h, at("2026-12-05T21:00:00"))).toBe(0);
+  });
+  it("counts last night's span after midnight", () => {
+    expect(openProgress(h, at("2026-12-05T01:00:00"))).toBeCloseTo(7 / 8);
+  });
 });

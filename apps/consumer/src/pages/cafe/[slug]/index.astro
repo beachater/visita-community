@@ -6,16 +6,15 @@ import ReviewList from "../../../components/reviews/ReviewList.astro";
 import { TrackView } from "../../../components/analytics/TrackView";
 import { EventList } from "../../../components/venue/EventList";
 import { OccupancyPill } from "../../../components/venue/OccupancyPill";
-import OpenNowPill from "../../../components/cafe/OpenNowPill.astro";
 import { CafeWalkthrough } from "../../../components/walkthrough/CafeWalkthrough";
 import { AccuracyCheck } from "../../../components/venue/AccuracyCheck";
+import { HoursFold } from "../../../components/venue/HoursFold";
 import { CafePageActions } from "../../../components/venue/CafePageActions";
 import { CafeBottomBar } from "../../../components/venue/CafeBottomBar";
 import { FactGroups } from "../../../components/venue/FactGroups";
 import { amenityRows } from "../../../lib/venue/amenities";
 import { accuracyReturnPath } from "../../../lib/venue/amenity-report";
 import { googleMapsUrl } from "../../../lib/venue/directions";
-import { weeklyRows } from "../../../lib/venue/hours";
 import { loadPublishedCafe, toWalkthroughCafe } from "../../../lib/venue/load";
 import { formatPhp, scanDate } from "../../../lib/venue/scan";
 
@@ -26,12 +25,12 @@ import { formatPhp, scanDate } from "../../../lib/venue/scan";
 //
 // Layout (approved 2026-11-14): the same pieces as the map and walkthrough
 // panels. Computers: the room, what's on, menu and reviews on the left; on the
-// right, sticky while the left scrolls, the actions, "Good to know", hours and
-// one "Help keep this accurate".
+// right, sticky while the left scrolls, the actions, the folded hours, "Good to
+// know" and one "Help keep this accurate".
 //
 // Phones (approved 2026-12-01): after the room, Info / Reviews / Menu tabs so
-// one part shows at a time; Info is one card with thin lines between About,
-// Good to know and Hours; Get directions, Save and Share sit in a bar fixed
+// one part shows at a time; Info is one card with thin lines between Hours,
+// About and Good to know; Get directions, Save and Share sit in a bar fixed
 // to the bottom of the screen. ?tab=reviews or ?tab=menu (or #reviews,
 // #menu) opens on that tab.
 export const prerender = false;
@@ -47,11 +46,7 @@ const walkthrough = toWalkthroughCafe(cafe);
 const scanned = walkthrough !== null;
 const scan = scanDate(cafe.scanned_at);
 const facts = amenityRows(definitions, amenities);
-const hourRows = hours ? weeklyRows(hours, true) : [];
 const sections = [...new Set(menu.map((m) => m.section ?? ""))];
-const known = hourRows.filter((r) => r.text !== null);
-const sameEveryDay = known.length === 7 && known.every((r) => r.text === known[0]!.text) ? known[0]!.text : null;
-const today = new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: "Asia/Manila" }).format(new Date()).toLowerCase().slice(0, 3);
 const directionsHref = cafe.lat !== null || cafe.address
   ? googleMapsUrl({ name: cafe.name, address: cafe.address, city: cafe.city, lat: cafe.lat, lng: cafe.lng, googlePlaceId: cafe.google_place_id })
   : null;
@@ -69,7 +64,6 @@ const title = "font-display text-[1.1875rem] leading-tight sm:text-[1.375rem]";
       <a href="/explore" class="inline-flex w-fit items-center gap-1 text-sm font-semibold text-primary hover:underline"><ChevronLeft className="size-4" aria-hidden="true" /> Back to the map</a>
       <div class="flex flex-wrap items-center gap-1.5">
         {scanned && <span class="rounded-full bg-verified px-2.5 py-1 text-xs font-bold text-verified-foreground">Scanned in 3D</span>}
-        <OpenNowPill hours={hours} />
         <OccupancyPill client:load venueId={cafe.id} />
         {scan && <span class:list={["rounded-full bg-card px-2.5 py-1 text-xs font-medium text-primary", { "opacity-60": scan.stale }]}>{scan.label}{scan.stale && " · the room may have changed"}</span>}
       </div>
@@ -110,6 +104,11 @@ const title = "font-display text-[1.1875rem] leading-tight sm:text-[1.375rem]";
         <CafePageActions client:idle slug={cafe.slug} name={cafe.name} directionsHref={directionsHref} hasMenu={menu.length > 0} />
       </div>
 
+      <!-- Hours, folded: open or closed first, the week on tap (approved 2026-12-06). -->
+      <div class:list={[card, "card-part max-sm:p-4"]}>
+        <HoursFold client:load hours={hours} fullDayNames />
+      </div>
+
       {cafe.description && (
         <section aria-labelledby="about-phone" class:list={[card, "card-part grid gap-2 lg:hidden"]}>
           <h2 id="about-phone" class={title}>About this cafe</h2>
@@ -122,29 +121,6 @@ const title = "font-display text-[1.1875rem] leading-tight sm:text-[1.375rem]";
         <section aria-labelledby="facts" class:list={[card, "card-part grid gap-3"]}>
           <h2 id="facts" class={title}>Good to know</h2>
           <FactGroups rows={facts} />
-        </section>
-      )}
-
-      {hourRows.length > 0 && (
-        <section aria-labelledby="hours" class:list={[card, "card-part grid gap-3"]}>
-          <h2 id="hours" class={title}>Hours</h2>
-          <div class="flex justify-between" aria-hidden="true">
-            {hourRows.map((row) => (
-              <span class:list={["grid size-9 place-items-center rounded-full text-xs font-semibold", row.day === today ? "bg-foreground text-white" : "bg-muted", { "line-through opacity-50": row.text === "Closed" && row.day !== today }]}>{row.label.charAt(0)}</span>
-            ))}
-          </div>
-          {sameEveryDay ? (
-            <p class="text-sm"><b class="font-semibold">Every day</b> · {sameEveryDay}</p>
-          ) : (
-            <dl class="grid gap-1 text-sm">
-              {hourRows.map((row) => (
-                <div class:list={["grid grid-cols-[2.75rem_1fr] gap-2", { "font-bold": row.day === today }]}>
-                  <dt class={row.day === today ? "" : "text-muted-foreground"}>{row.label.slice(0, 3)}</dt>
-                  <dd>{row.text ?? "Not listed"}</dd>
-                </div>
-              ))}
-            </dl>
-          )}
         </section>
       )}
 

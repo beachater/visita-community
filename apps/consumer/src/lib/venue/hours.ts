@@ -160,3 +160,63 @@ export function isOpen247(hours: WeeklyHours | null | undefined): boolean {
     return !!span && span[0] === span[1];
   });
 }
+
+const SHORT: Record<Weekday, string> = { mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat", sun: "Sun" };
+
+export interface HoursGroup {
+  days: Weekday[];
+  /** "Mon", "Mon – Thu", "Every day" (or full names: "Monday – Thursday"). */
+  label: string;
+  /** "9 AM – 9 PM", "6 PM – 2 AM (next day)", "Open 24 hours", "Closed", "Not listed". */
+  text: string;
+}
+
+/**
+ * The week for the folded Hours line (approved 2026-12-06): days next to each
+ * other with the same hours become one row ("Mon – Sat"), all seven the same
+ * is "Every day". Only neighbours merge, so it always reads Monday to Sunday;
+ * unknown days ("Not listed") never merge with known ones.
+ */
+export function groupedRows(hours: WeeklyHours, full = false): HoursGroup[] {
+  const name = (d: Weekday) => (full ? WEEKDAY_LABEL[d] : SHORT[d]);
+  const textFor = (d: Weekday) => {
+    if (!(d in hours)) return "Not listed";
+    const span = hours[d];
+    if (!span) return "Closed";
+    if (isAllDay(span)) return "Open 24 hours";
+    const overnight = toMinutes(span[1]) < toMinutes(span[0]);
+    return `${formatTime(span[0], true)} – ${formatTime(span[1], true)}${overnight ? " (next day)" : ""}`;
+  };
+  const groups: { days: Weekday[]; text: string }[] = [];
+  for (const d of WEEKDAYS) {
+    const text = textFor(d);
+    const last = groups.at(-1);
+    if (last && last.text === text) last.days.push(d);
+    else groups.push({ days: [d], text });
+  }
+  if (groups.length === 1 && groups[0]!.text !== "Not listed") return [{ days: [...WEEKDAYS], label: "Every day", text: groups[0]!.text }];
+  return groups.map((g) => ({
+    days: g.days,
+    label: g.days.length === 1 ? name(g.days[0]!) : `${name(g.days[0]!)} – ${name(g.days.at(-1)!)}`,
+    text: g.text,
+  }));
+}
+
+/**
+ * How far through its open span the cafe is at `date`, 0–1, for the ring on
+ * the Hours line. 0 when closed or unknown; 24-hour days count the calendar day.
+ */
+export function openProgress(hours: WeeklyHours | null | undefined, date: Date): number {
+  if (!hours || !isOpenAt(hours, date)) return 0;
+  const { day, minutes } = venueClock(date);
+  const yesterday = hours[previousDay(day)];
+  if (yesterday && !isAllDay(yesterday)) {
+    const [o, c] = yesterday.map(toMinutes) as [number, number];
+    if (c < o && minutes < c) return (minutes + 24 * 60 - o) / (c + 24 * 60 - o);
+  }
+  const today = hours[day];
+  if (!today || isAllDay(today)) return minutes / (24 * 60);
+  const [o, c] = today.map(toMinutes) as [number, number];
+  const end = c > o ? c : c + 24 * 60;
+  return Math.min(1, Math.max(0, (minutes - o) / (end - o)));
+}

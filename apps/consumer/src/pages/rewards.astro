@@ -1,0 +1,29 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { Rewards } from "../components/points/Rewards";
+import { loginHref } from "../components/site/nav";
+import { loadRewards, pointsBalance, pointsSwitches } from "../lib/points/server";
+
+// Rewards: beta-test vouchers from partner cafes (approved 2026-12-06). Only
+// while an admin has points and vouchers on; otherwise the normal 404.
+export const prerender = false;
+
+const { user, supabase } = Astro.locals;
+const switches = await pointsSwitches(supabase);
+if (!switches.vouchers || !supabase) return Astro.rewrite("/404");
+let rewards: Awaited<ReturnType<typeof loadRewards>> = [];
+try {
+  rewards = await loadRewards(supabase);
+} catch (err) {
+  console.error("[rewards] couldn't load rewards", err);
+}
+const balance = user ? await pointsBalance(supabase, user.id) : 0;
+Astro.response.headers.set("cache-control", "private, no-store");
+---
+
+<BaseLayout title="Rewards">
+  <main class="mx-auto grid max-w-6xl gap-3 px-4 pt-8 pb-10 md:pt-12">
+    <a href="/you" class="text-sm text-muted-foreground hover:underline">‹ You</a>
+    <Rewards client:load rewards={rewards} balance={balance} signedIn={Boolean(user)} loginHref={loginHref("/rewards")} />
+  </main>
+</BaseLayout>
