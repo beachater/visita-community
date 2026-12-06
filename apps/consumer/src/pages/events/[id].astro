@@ -2,28 +2,39 @@
 import { CalendarDays, ChevronLeft, ChevronRight, MapPin, Navigation, Share2 } from "lucide-react";
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import { eventRange } from "../../lib/venue/events";
-import { CONTENT_PREVIEW, KIND_LABEL, sampleEvents } from "../../lib/content/preview";
+import { eventJsonLd, KIND_LABEL, loadCityEvent } from "../../lib/content/events";
 
-// One event (approved 2026-12-06, board EvDetail): its own shareable page, and
-// later Google event data. UI first: sample events, local dev only.
+// One event (approved 2026-12-06, board EvDetail): its own shareable page,
+// with schema.org Event data for Google.
 export const prerender = false;
-const event = CONTENT_PREVIEW ? sampleEvents().find((e) => e.id === Astro.params.id) : undefined;
+const event = await loadCityEvent(Astro.params.id ?? "");
 if (!event) return Astro.rewrite("/404");
-const directions = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${event.cafe.name}, ${event.cafe.area}, Cagayan de Oro`)}`;
+const ended = new Date(event.ends_at) <= new Date();
+const place = [event.cafe.name, event.cafe.address, event.cafe.city].filter(Boolean).join(", ");
+const directions = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}`;
 const tone = { music: "#3A5A40", promo: "#185FA5", contest: "#6B4A33", community: "#042C53" }[event.kind];
+const photo = event.photo_url ? `/assets/${event.photo_url}` : null;
+const jsonLd = JSON.stringify(eventJsonLd(event, Astro.url.href, photo ? new URL(photo, Astro.url).href : null)).replace(/</g, "\\u003c");
+const where = event.cafe.address && !event.cafe.address.startsWith(event.cafe.name) ? `${event.cafe.name}, ${event.cafe.address}` : `${event.cafe.name}, ${event.cafe.city}`;
 ---
 
-<BaseLayout title={`${event.title} at ${event.cafe.name}`} description={event.description}>
+<BaseLayout title={`${event.title} at ${event.cafe.name}`} description={event.description ?? `${KIND_LABEL[event.kind]} at ${event.cafe.name}, ${eventRange(event.starts_at, event.ends_at)}.`}>
+  <script slot="head" type="application/ld+json" set:html={jsonLd} />
   <main class="mx-auto grid max-w-3xl gap-5 px-4 pt-6 pb-32 md:pt-10">
     <a href="/events" class="inline-flex w-fit items-center gap-1 text-sm font-semibold text-primary hover:underline"><ChevronLeft className="size-4" aria-hidden="true" /> Events</a>
-    <div class="h-44 rounded-card sm:h-64" style={`background:${tone}`} aria-hidden="true"></div>
+    {photo ? (
+      <img src={photo} alt="" class="h-44 w-full rounded-card object-cover sm:h-64" />
+    ) : (
+      <div class="h-44 rounded-card sm:h-64" style={`background:${tone}`} aria-hidden="true"></div>
+    )}
     <span class="w-fit rounded-full bg-accent px-2.5 py-1 text-xs font-semibold text-primary">{KIND_LABEL[event.kind]}</span>
     <h1 class="text-4xl leading-[1.05] sm:text-5xl">{event.title}</h1>
+    {ended && <p class="w-fit rounded-full bg-muted px-3 py-1 text-sm font-semibold text-muted-foreground">This event has ended</p>}
     <div class="grid gap-2 text-[0.95rem]">
-      <p class="flex items-center gap-2"><CalendarDays className="size-4 text-muted-foreground" aria-hidden="true" /> {eventRange(event.starts_at, event.ends_at)}</p>
-      <p class="flex items-center gap-2"><MapPin className="size-4 text-muted-foreground" aria-hidden="true" /> {event.cafe.name}, {event.cafe.area}</p>
+      <p class="flex items-center gap-2"><CalendarDays className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /> {eventRange(event.starts_at, event.ends_at)}</p>
+      <p class="flex items-center gap-2"><MapPin className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /> {where}</p>
     </div>
-    <p class="text-base leading-relaxed">{event.description}</p>
+    {event.description && <p class="text-base leading-relaxed whitespace-pre-line">{event.description}</p>}
     <a href={`/cafe/${event.cafe.slug}`} class="flex items-center gap-3 rounded-card bg-card p-3.5 shadow-card hover:bg-muted/50">
       <span class="size-12 shrink-0 rounded-xl bg-navy" aria-hidden="true"></span>
       <span class="grid flex-1">

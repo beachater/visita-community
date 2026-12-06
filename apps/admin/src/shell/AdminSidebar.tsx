@@ -5,7 +5,6 @@ import { cn } from "@visita/ui/utils";
 import { useAuth } from "@/auth/AuthProvider";
 import { supabase } from "@/lib/supabase";
 import { ADMIN_GROUPS, type AdminItem, type QueueKey } from "@/routes/nav";
-import { CONTENT_PREVIEW } from "@/lib/content/preview";
 import { CafeViewPicker } from "./CafeViewPicker";
 import { NAV_ICONS } from "./icons";
 
@@ -25,10 +24,7 @@ async function queueCounts(): Promise<Partial<Record<QueueKey, number>>> {
 }
 
 
-// Blog is UI-first (sample posts), local dev only for now.
-const GROUPS: { label: string; items: AdminItem[] }[] = CONTENT_PREVIEW
-  ? ADMIN_GROUPS.map((g) => (g.label === "Catalog" ? { ...g, items: [...g.items, { to: "/admin/blog", label: "Blog", icon: "blog" as const }] } : g))
-  : ADMIN_GROUPS;
+const GROUPS = ADMIN_GROUPS;
 
 const row = "flex min-h-10 items-center gap-3 rounded-full px-3.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mist";
 

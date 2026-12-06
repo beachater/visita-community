@@ -279,6 +279,65 @@ export type Database = {
         }
         Relationships: []
       }
+      blog_posts: {
+        Row: {
+          author: string
+          body: string
+          created_at: string
+          created_by: string | null
+          excerpt: string | null
+          id: string
+          published_at: string | null
+          slug: string
+          status: string
+          title: string
+          type: string
+          updated_at: string
+          venue_ids: string[]
+          visited: string | null
+        }
+        Insert: {
+          author: string
+          body?: string
+          created_at?: string
+          created_by?: string | null
+          excerpt?: string | null
+          id?: string
+          published_at?: string | null
+          slug: string
+          status?: string
+          title: string
+          type?: string
+          updated_at?: string
+          venue_ids?: string[]
+          visited?: string | null
+        }
+        Update: {
+          author?: string
+          body?: string
+          created_at?: string
+          created_by?: string | null
+          excerpt?: string | null
+          id?: string
+          published_at?: string | null
+          slug?: string
+          status?: string
+          title?: string
+          type?: string
+          updated_at?: string
+          venue_ids?: string[]
+          visited?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "blog_posts_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       billing_payments: {
         Row: {
           amount_php: number
@@ -926,6 +985,7 @@ export type Database = {
           description: string | null
           ends_at: string
           id: string
+          kind: string
           photo_url: string | null
           starts_at: string
           title: string
@@ -938,6 +998,7 @@ export type Database = {
           description?: string | null
           ends_at: string
           id?: string
+          kind?: string
           photo_url?: string | null
           starts_at: string
           title: string
@@ -950,6 +1011,7 @@ export type Database = {
           description?: string | null
           ends_at?: string
           id?: string
+          kind?: string
           photo_url?: string | null
           starts_at?: string
           title?: string

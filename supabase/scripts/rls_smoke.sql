@@ -1080,5 +1080,50 @@ do $$ begin assert (public.venue_monthly_summary('aaaaaaaa-0000-0000-0000-000000
 select pg_temp.pass('admins read any cafe''s monthly summary');
 reset role;
 
+-- ---------- events kind and the blog (2026-12-06) ----------
+insert into public.blog_posts (id, slug, title, type, author, body, status, published_at) values
+  ('dddddddd-0000-0000-0000-000000000001', 'smoke-published', 'A published post', 'guide', 'Maria', 'Hello', 'published', now() - interval '1 hour'),
+  ('dddddddd-0000-0000-0000-000000000002', 'smoke-draft', 'A draft post here', 'guide', 'Maria', 'Hello', 'draft', null),
+  ('dddddddd-0000-0000-0000-000000000003', 'smoke-scheduled', 'A post for later', 'guide', 'Maria', 'Hello', 'published', now() + interval '1 day');
+
+set local role anon;
+set local request.jwt.claims = '{"role":"anon"}';
+do $$ begin
+  assert (select count(*) from public.blog_posts where slug like 'smoke-%') = 1, 'anon sees only the published post';
+end $$;
+select pg_temp.pass('signed-out visitors see published posts only, not drafts or scheduled ones');
+select pg_temp.expect_error($q$insert into public.blog_posts (slug, title, author) values ('anon-post', 'Anon writes a post', 'Anon')$q$, 'signed-out visitors cannot write posts');
+reset role;
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}';
+select pg_temp.expect_error($q$insert into public.blog_posts (slug, title, author) values ('visitor-post', 'A visitor writes a post', 'Alice')$q$, 'visitors cannot write posts');
+do $$ begin
+  update public.blog_posts set title = 'Changed by a visitor' where id = 'dddddddd-0000-0000-0000-000000000001';
+  assert (select title from public.blog_posts where id = 'dddddddd-0000-0000-0000-000000000001') = 'A published post', 'visitor edit went through';
+  assert (select count(*) from public.blog_posts where slug like 'smoke-%') = 1, 'visitors see only the published post';
+end $$;
+select pg_temp.pass('visitors cannot edit posts or read drafts');
+reset role;
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"33333333-3333-3333-3333-333333333333","role":"authenticated"}';
+do $$ begin
+  assert (select count(*) from public.blog_posts where slug like 'smoke-%') = 3, 'admins see every post';
+  insert into public.blog_posts (slug, title, author, status, published_at) values ('admin-post', 'An admin writes a post', 'Visita', 'published', now());
+  update public.blog_posts set status = 'published', published_at = now() where id = 'dddddddd-0000-0000-0000-000000000002';
+  delete from public.blog_posts where id = 'dddddddd-0000-0000-0000-000000000003';
+end $$;
+select pg_temp.pass('admins write, publish and delete posts');
+select pg_temp.expect_error($q$insert into public.blog_posts (slug, title, author, status) values ('no-date', 'Published without a date', 'Visita', 'published')$q$, 'a published post needs a publish date');
+select pg_temp.expect_error($q$insert into public.blog_posts (slug, title, author) values ('Bad Slug!', 'A post with a bad slug', 'Visita')$q$, 'slugs are lowercase words and dashes');
+reset role;
+
+do $$ begin
+  assert (select kind from public.venue_events limit 1) is not null or not exists (select 1 from public.venue_events), 'events have a kind';
+end $$;
+select pg_temp.expect_error($q$update public.venue_events set kind = 'party'$q$, 'event kinds are music, promo, contest or community');
+select pg_temp.pass('events get a kind, community by default');
+
 rollback;
 \echo ALL RLS SMOKE TESTS PASSED

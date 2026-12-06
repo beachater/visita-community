@@ -24,4 +24,11 @@ describe("PUBLIC_CACHE_CONTROL", () => {
     expect(PUBLIC_CACHE_CONTROL).toContain("s-maxage=300");
     expect(PUBLIC_CACHE_CONTROL).toContain("stale-while-revalidate");
   });
+  it("caches the events and blog pages, which are the same for everyone", () => {
+    expect(isEdgeCacheable("GET", "/events")).toBe(true);
+    expect(isEdgeCacheable("GET", "/events/9e6d1181-a8f0-4c4b-a6ba-58c0f2fca319")).toBe(true);
+    expect(isEdgeCacheable("GET", "/blog")).toBe(true);
+    expect(isEdgeCacheable("GET", "/blog/best-cafes-to-work-from-cdo")).toBe(true);
+    expect(isEdgeCacheable("GET", "/blog/Bad_Slug")).toBe(false);
+  });
 });

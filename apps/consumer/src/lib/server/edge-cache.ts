@@ -6,13 +6,15 @@
 // on a custom domain (visita.today); the test link renders fresh each time.
 
 const CAFE_PAGE = /^\/cafe\/[a-z0-9]+(-[a-z0-9]+)*$/;
-const CACHED_EXACT = new Set(["/api/venues.json"]);
+// Events and the blog (2026-12-06): the same for everyone, so cached the same way.
+const CONTENT_PAGE = /^\/(events\/[0-9a-f-]{36}|blog\/[a-z0-9]+(-[a-z0-9]+)*)$/;
+const CACHED_EXACT = new Set(["/api/venues.json", "/events", "/blog"]);
 
 export const PUBLIC_CACHE_CONTROL = "public, max-age=60, s-maxage=300, stale-while-revalidate=86400";
 
 export function isEdgeCacheable(method: string, pathname: string): boolean {
   if (method !== "GET" && method !== "HEAD") return false;
-  return CACHED_EXACT.has(pathname) || CAFE_PAGE.test(pathname);
+  return CACHED_EXACT.has(pathname) || CAFE_PAGE.test(pathname) || CONTENT_PAGE.test(pathname);
 }
 
 /** One cached copy per page, whatever query string (?review=1, utm tags) a link carries. */

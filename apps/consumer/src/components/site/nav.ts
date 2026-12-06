@@ -6,13 +6,17 @@ export interface NavLink {
   label: string;
 }
 
-/** Primary navigation, visitor-first. */
+/** Primary navigation, visitor-first. About lives in the footer (and the phone menu). */
 export const PRIMARY_NAV: NavLink[] = [
   { href: "/explore", label: "Explore" },
+  { href: "/events", label: "Events" },
+  { href: "/blog", label: "Blog" },
   { href: "/you", label: "You" },
   { href: "/for-cafes", label: "For cafes" },
-  { href: "/about", label: "About" },
 ];
+
+/** The phone menu has room for About too. */
+export const MENU_NAV: NavLink[] = [...PRIMARY_NAV, { href: "/about", label: "About" }];
 
 export const FOOTER_NAV: { heading: string; links: NavLink[] }[] = [
   {
