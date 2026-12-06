@@ -59,7 +59,7 @@ export function WalkthroughScreen({ cafe, definitions, profile, onClose, fullPag
     setJumping(true);
     viewerRef.current?.dipTo(stop.pose);
     setStopIndex(index);
-    jumpTimers.current.push(window.setTimeout(() => setJumping(false), 460));
+    jumpTimers.current.push(window.setTimeout(() => setJumping(false), 580));
   };
 
   const shareUrl = `${location.origin}/cafe/${cafe.slug}`;
@@ -119,7 +119,7 @@ export function WalkthroughScreen({ cafe, definitions, profile, onClose, fullPag
       // --panel-w: the details panel's width (BEA-14: 440 px at 1280, 480 px from 1440).
       data-state={state}
       // Fades in over the page and out on close (motion audit 2026-12-06); never scales the 3D canvas.
-      className="fixed inset-0 z-50 bg-scan duration-420 ease-out-soft data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:pointer-events-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:duration-300 data-[state=closed]:ease-in-soft data-[state=closed]:fill-mode-forwards md:[--panel-w:22.5rem] lg:[--panel-w:25rem] xl:[--panel-w:27.5rem] min-[90rem]:[--panel-w:30rem]"
+      className="fixed inset-0 z-50 bg-scan duration-560 ease-out-soft data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:pointer-events-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:duration-400 data-[state=closed]:ease-in-soft data-[state=closed]:fill-mode-forwards md:[--panel-w:22.5rem] lg:[--panel-w:25rem] xl:[--panel-w:27.5rem] min-[90rem]:[--panel-w:30rem]"
       onKeyDown={(e) => {
         if (e.key === "Escape" && !infoOpen && !directions.isOpen) onClose();
       }}

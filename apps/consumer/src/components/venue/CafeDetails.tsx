@@ -100,7 +100,7 @@ export function DetailTabs({ value, onChange, hasMenu, tone = "light" }: { value
       {thumb && (
         <span
           aria-hidden="true"
-          className={cn("absolute top-1 bottom-1 left-0 rounded-full transition-[transform,width] duration-300 ease-out-soft", dark ? "bg-cloud" : "bg-foreground")}
+          className={cn("absolute top-1 bottom-1 left-0 rounded-full transition-[transform,width] duration-400 ease-out-soft", dark ? "bg-cloud" : "bg-foreground")}
           style={{ width: thumb.w, transform: `translateX(${thumb.x}px)` }}
         />
       )}
@@ -112,7 +112,7 @@ export function DetailTabs({ value, onChange, hasMenu, tone = "light" }: { value
           aria-selected={value === id}
           onClick={() => onChange(id)}
           className={cn(
-            "relative inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full text-sm font-semibold transition-colors duration-300",
+            "relative inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full text-sm font-semibold transition-colors duration-400",
             value === id ? (dark ? "text-navy" : "text-white") : dark ? "hover:bg-white/10" : "hover:bg-muted",
             value === id && !thumb && (dark ? "bg-cloud" : "bg-foreground"),
           )}

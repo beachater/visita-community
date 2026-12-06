@@ -126,16 +126,17 @@
 
 /* Motion (2026-12-06, main-flow audit). One house style: things fade and move
    a little, never resize; sheets use an iOS-like curve; spring only for small
-   celebrations. Durations: fast 200 (exit 160), base 300 (exit 220), slow 420
-   (exit 300); slowed a third after review on 2026-12-06. Reduced motion is handled by the global rule further down. */
+   celebrations. Durations: fast 260 (exit 200), base 400 (exit 280), slow 560
+   (exit 400); made slower and gentler after review on 2026-12-06
+   ("smooth, not fast"). Reduced motion is handled by the global rule further down. */
 @theme {
-  --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --ease-in-soft: cubic-bezier(0.4, 0, 1, 1);
-  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-out-soft: cubic-bezier(0.33, 1, 0.68, 1);
+  --ease-in-soft: cubic-bezier(0.32, 0, 0.67, 0);
+  --ease-sheet: cubic-bezier(0.25, 1, 0.5, 1);
   --ease-spring: cubic-bezier(0.22, 1.2, 0.36, 1);
-  --animate-pane-in: pane-in 300ms var(--ease-out-soft) both;
-  --animate-fade-in: fade-in 300ms var(--ease-out-soft) both;
-  --animate-pop: pop 340ms var(--ease-spring);
+  --animate-pane-in: pane-in 400ms var(--ease-out-soft) both;
+  --animate-fade-in: fade-in 400ms var(--ease-out-soft) both;
+  --animate-pop: pop 420ms var(--ease-spring);
   @keyframes pane-in {
     from { opacity: 0; transform: translateY(4px); }
     to { opacity: 1; transform: none; }
@@ -151,9 +152,9 @@
   }
 }
 :root {
-  --motion-fast: 200ms;
-  --motion-base: 300ms;
-  --motion-slow: 420ms;
+  --motion-fast: 260ms;
+  --motion-base: 400ms;
+  --motion-slow: 560ms;
 }
 
 @theme inline {

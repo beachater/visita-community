@@ -74,7 +74,7 @@ export function HomeRail(props: Props) {
 
   if (collapsed) {
     return (
-      <div className={cn(card, "flex h-15 animate-in fade-in-0 items-center gap-2 rounded-full pr-2 pl-1 duration-300 ease-out-soft")}>
+      <div className={cn(card, "flex h-15 animate-in fade-in-0 items-center gap-2 rounded-full pr-2 pl-1 duration-400 ease-out-soft")}>
         <div className="min-w-0 flex-1 [&_label]:h-12 [&_label]:border-0 [&_label]:bg-transparent">{props.search(true)}</div>
         <button type="button" onClick={() => setCollapsed(false)} className="inline-flex h-11 shrink-0 items-center gap-2 rounded-full bg-foreground px-4 text-sm font-semibold text-white">
           <PanelLeftOpen className="size-4" aria-hidden="true" /> Show list · {props.total}
@@ -99,7 +99,7 @@ export function HomeRail(props: Props) {
           <span className="ml-auto">{hide}</span>
         </div>
         {/* Details slide in from the right; another cafe fades in (motion audit 2026-12-06). */}
-        <div key={props.selected ?? ""} className="scroll-soft min-h-0 flex-1 animate-in fade-in-0 slide-in-from-right-3 overflow-y-auto overscroll-contain duration-300 ease-out-soft">{props.details}</div>
+        <div key={props.selected ?? ""} className="scroll-soft min-h-0 flex-1 animate-in fade-in-0 slide-in-from-right-3 overflow-y-auto overscroll-contain duration-400 ease-out-soft">{props.details}</div>
       </aside>
     );
   }
@@ -149,7 +149,7 @@ export function HomeRail(props: Props) {
       <div
         ref={(el) => { if (el && el.scrollTop !== listScroll) el.scrollTop = listScroll; }}
         onScroll={(e) => { listScroll = e.currentTarget.scrollTop; }}
-        className="scroll-soft min-h-0 flex-1 animate-in fade-in-0 slide-in-from-left-3 overflow-y-auto overscroll-contain px-3 pt-3 pb-1 duration-300 ease-out-soft"
+        className="scroll-soft min-h-0 flex-1 animate-in fade-in-0 slide-in-from-left-3 overflow-y-auto overscroll-contain px-3 pt-3 pb-1 duration-400 ease-out-soft"
       >
         {matches.length === 0 && <p className="px-3 py-6 text-center text-sm text-muted-foreground">No cafes match these filters. Try clearing one.</p>}
         {scanned.length > 0 && (

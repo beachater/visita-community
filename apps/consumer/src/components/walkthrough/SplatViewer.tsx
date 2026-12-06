@@ -69,15 +69,15 @@ export const SplatViewer = forwardRef<SplatViewerHandle, SplatViewerProps>(funct
   experienceRef.current = experience;
   const goToRef = useRef<(pose: ScanPose) => void>(() => {});
   // A quick dip to navy hides a camera jump (motion audit 2026-12-06): fade in
-  // 160 ms, move while covered, fade out 240 ms. Reduced motion: just move.
+  // 200 ms, move while covered, fade out 320 ms. Reduced motion: just move.
   const [dipping, setDipping] = useState(false);
   const dipTimers = useRef<number[]>([]);
   useEffect(() => () => dipTimers.current.forEach(window.clearTimeout), []);
   const dipTo = (pose: ScanPose) => {
     if (prefersReducedMotion()) return goToRef.current(pose);
     setDipping(true);
-    dipTimers.current.push(window.setTimeout(() => goToRef.current(pose), 175));
-    dipTimers.current.push(window.setTimeout(() => setDipping(false), 210));
+    dipTimers.current.push(window.setTimeout(() => goToRef.current(pose), 215));
+    dipTimers.current.push(window.setTimeout(() => setDipping(false), 250));
   };
   const dipRef = useRef(dipTo);
   dipRef.current = dipTo;
@@ -416,7 +416,7 @@ export const SplatViewer = forwardRef<SplatViewerHandle, SplatViewerProps>(funct
   }, [src, previewSrc, profile, splatBudget, attempt]);
 
   // The loader stays a moment after loading finishes so it can fade out, showing its last (full) progress.
-  const loader = usePresence(progress.stage !== "done", 420);
+  const loader = usePresence(progress.stage !== "done", 560);
   const lastLoading = useRef(progress);
   if (progress.stage !== "done") lastLoading.current = progress;
   const shownProgress = progress.stage === "done" ? lastLoading.current : progress;
@@ -431,7 +431,7 @@ export const SplatViewer = forwardRef<SplatViewerHandle, SplatViewerProps>(funct
       {/* Approved 2026-11-14: a fixed movement pad, a calm loader with no
           download sizes, and full detail swapping in without a status pill
           (if it fails, the preview, which is the real room, simply stays). */}
-      <div aria-hidden="true" className={`pointer-events-none absolute inset-0 bg-scan transition-opacity ${dipping ? "opacity-100 duration-160 ease-in-soft" : "opacity-0 duration-240 ease-out-soft"}`} />
+      <div aria-hidden="true" className={`pointer-events-none absolute inset-0 bg-scan transition-opacity ${dipping ? "opacity-100 duration-200 ease-in-soft" : "opacity-0 duration-320 ease-out-soft"}`} />
       {/* Loader → room (motion audit 2026-12-06): the controls fade in just after
           the loader fades out, instead of a hard cut. */}
       {!error && progress.stage === "done" && (
@@ -441,7 +441,7 @@ export const SplatViewer = forwardRef<SplatViewerHandle, SplatViewerProps>(funct
         </div>
       )}
       {!error && loader.mounted && (
-        <div data-state={loader.state} className="pointer-events-none absolute inset-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:duration-420 data-[state=closed]:ease-in-soft data-[state=closed]:fill-mode-forwards">
+        <div data-state={loader.state} className="pointer-events-none absolute inset-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:duration-560 data-[state=closed]:ease-in-soft data-[state=closed]:fill-mode-forwards">
           <SplatLoader progress={shownProgress} cafeName={cafeName} />
         </div>
       )}
