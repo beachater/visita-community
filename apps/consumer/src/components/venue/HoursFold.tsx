@@ -117,11 +117,15 @@ export function HoursFold({ hours, tone = "light", fullDayNames = false, classNa
                         : "bg-card/80 ring-1 ring-border/70",
                   )}
                 >
-                  <span>
+                  <span className="whitespace-nowrap">
                     {r.label}
                     {isToday && rows.length > 1 && <span className={cn("ml-1.5 text-[0.6875rem] font-semibold", dark ? "text-glass-positive" : "text-success")}>Today</span>}
                   </span>
-                  <span className={cn("text-right", closed && !isToday && (dark ? "text-white/55" : "text-muted-foreground"))}>{r.text}</span>
+                  <span className={cn("grid justify-items-end text-right", closed && !isToday && (dark ? "text-white/55" : "text-muted-foreground"))}>
+                    {/* A time range never breaks in the middle; "(next day)" gets its own small line. */}
+                    <span className="whitespace-nowrap">{r.text.replace(" (next day)", "")}</span>
+                    {r.text.endsWith(" (next day)") && <span className={cn("text-[0.6875rem] font-normal", dark ? "text-white/60" : "text-muted-foreground")}>next day</span>}
+                  </span>
                 </li>
               );
             })}
