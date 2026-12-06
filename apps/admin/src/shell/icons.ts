@@ -8,6 +8,9 @@ import {
   Eye,
   FileText,
   Flag,
+  Coins,
+  Gift,
+  Ticket,
   LayoutDashboard,
   ListChecks,
   MessageSquare,
@@ -39,4 +42,7 @@ export const NAV_ICONS: Record<NavIcon, LucideIcon> = {
   reports: Flag,
   moderation: MessageSquareWarning,
   settings: Settings,
+  points: Coins,
+  vouchers: Ticket,
+  rewards: Gift,
 };

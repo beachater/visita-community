@@ -23,6 +23,7 @@ async function queueCounts(): Promise<Partial<Record<QueueKey, number>>> {
   return { approvals, amenities, reports };
 }
 
+
 const row = "flex min-h-10 items-center gap-3 rounded-full px-3.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mist";
 
 export function AdminSidebar({ onNavigate }: { onNavigate?: () => void }) {

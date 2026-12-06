@@ -7,7 +7,8 @@ import type { ClaimSummary } from "./home";
 
 export type NavIcon =
   | "cafe" | "overview" | "listing" | "events" | "reviews" | "analytics" | "billing"
-  | "claims" | "claim" | "approvals" | "venues" | "demand" | "amenities" | "catalog" | "reports" | "moderation" | "settings";
+  | "claims" | "claim" | "approvals" | "venues" | "demand" | "amenities" | "catalog" | "reports" | "moderation" | "settings"
+  | "points" | "vouchers" | "rewards";
 
 export interface NavItem {
   to: string;
@@ -48,6 +49,8 @@ const ADMIN: NavItem[] = [
   { to: "/admin/amenity-reports", label: "Amenity reports", icon: "reports" },
   { to: "/admin/amenity-catalog", label: "Amenities & filters", icon: "catalog" },
   { to: "/admin/reviews", label: "Reviews", icon: "moderation" },
+  { to: "/admin/points", label: "Points", icon: "points" },
+  { to: "/admin/vouchers", label: "Vouchers (test)", icon: "vouchers" },
   { to: "/admin/settings", label: "Settings", icon: "settings" },
 ];
 
@@ -104,6 +107,13 @@ export const ADMIN_GROUPS: { label: string; items: AdminItem[] }[] = [
       { to: "/admin/venues", label: "Venues", icon: "venues" },
       { to: "/admin/amenity-catalog", label: "Amenities & filters", icon: "catalog" },
       { to: "/admin/billing", label: "Billing", icon: "billing" },
+    ],
+  },
+  {
+    label: "Points",
+    items: [
+      { to: "/admin/points", label: "Points", icon: "points" },
+      { to: "/admin/vouchers", label: "Vouchers (test)", icon: "vouchers" },
     ],
   },
   { label: "System", items: [{ to: "/admin/settings", label: "Settings", icon: "settings" }] },

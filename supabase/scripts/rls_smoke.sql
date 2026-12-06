@@ -851,5 +851,145 @@ do $$ begin assert (select google_maps and other_cafes from public.platform_sett
 select pg_temp.pass('admins change the Google map switches');
 reset role;
 
+-- ---------- Points system (2026-12-06) ----------
+insert into auth.users (id, email, raw_user_meta_data, aud, role) values
+  ('44444444-4444-4444-4444-444444444444', 'd@test', '{"full_name":"Dana Cruz"}', 'authenticated', 'authenticated'),
+  ('55555555-5555-5555-5555-555555555555', 'e@test', '{"full_name":"Eli"}', 'authenticated', 'authenticated');
+insert into public.venues (id, slug, name, is_published) values
+  ('aaaaaaaa-0000-0000-0000-000000000099', 'points-cafe', 'Points Cafe', true);
+create function pg_temp.bal(u uuid) returns integer language sql as $$
+  select coalesce(sum(amount), 0)::integer from public.point_events where user_id = u $$;
+grant execute on function pg_temp.bal(uuid) to authenticated;
+
+-- Off by default: reviews earn nothing.
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"55555555-5555-5555-5555-555555555555","role":"authenticated"}';
+insert into public.reviews (venue_id, rating) values ('aaaaaaaa-0000-0000-0000-000000000099', 4);
+delete from public.reviews where author_id = '55555555-5555-5555-5555-555555555555';
+reset role;
+do $$ begin assert pg_temp.bal('55555555-5555-5555-5555-555555555555') = 0, 'points were given while off'; end $$;
+select pg_temp.pass('points off: nothing is earned');
+
+update public.platform_settings set points_enabled = true, vouchers_enabled = true;
+
+-- Dana: first review of the cafe earns review + first-review bonus, a photo adds more.
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"44444444-4444-4444-4444-444444444444","role":"authenticated"}';
+insert into public.reviews (venue_id, rating, body) values ('aaaaaaaa-0000-0000-0000-000000000099', 5, 'Lovely');
+do $$ begin assert pg_temp.bal('44444444-4444-4444-4444-444444444444') = 50, 'review + first review should be 50'; end $$;
+update public.reviews set photo_url = 'reviews/' || id::text || '/a.jpg' where author_id = '44444444-4444-4444-4444-444444444444';
+do $$ begin assert pg_temp.bal('44444444-4444-4444-4444-444444444444') = 60, 'photo should add 10'; end $$;
+select pg_temp.pass('a first review with a photo earns 20 + 30 + 10');
+select pg_temp.expect_error($q$insert into public.point_events (user_id, amount, reason) values ('44444444-4444-4444-4444-444444444444', 999, 'admin_adjustment')$q$, 'visitors cannot write points');
+select pg_temp.expect_error($q$select public.award_points('44444444-4444-4444-4444-444444444444', 'review', gen_random_uuid())$q$, 'visitors cannot call award_points');
+select pg_temp.expect_error($q$select public.admin_adjust_points('44444444-4444-4444-4444-444444444444', 500, 'x')$q$, 'visitors cannot adjust points');
+
+-- Delete and post again: points come back off, the repost earns nothing.
+delete from public.reviews where author_id = '44444444-4444-4444-4444-444444444444';
+do $$ begin assert pg_temp.bal('44444444-4444-4444-4444-444444444444') = 0, 'deleting should take the 60 back'; end $$;
+insert into public.reviews (venue_id, rating, body) values ('aaaaaaaa-0000-0000-0000-000000000099', 5, 'Again');
+update public.reviews set photo_url = 'reviews/' || id::text || '/b.jpg' where author_id = '44444444-4444-4444-4444-444444444444';
+do $$ begin assert pg_temp.bal('44444444-4444-4444-4444-444444444444') = 0, 'repost earned points'; end $$;
+select pg_temp.pass('delete takes points back; posting again at the cafe earns nothing');
+do $$ begin assert exists (select 1 from public.user_badges where user_id = '44444444-4444-4444-4444-444444444444' and badge_id = 'first_review'); end $$;
+select pg_temp.pass('first review badge earned');
+
+-- Eli reviews second: no first-review bonus. An admin hides it: points come back off.
+reset role;
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"55555555-5555-5555-5555-555555555555","role":"authenticated"}';
+insert into public.reviews (venue_id, rating) values ('aaaaaaaa-0000-0000-0000-000000000099', 3);
+do $$ begin assert pg_temp.bal('55555555-5555-5555-5555-555555555555') = 20, 'second reviewer should get only 20'; end $$;
+select pg_temp.pass('no first-review bonus once a cafe has reviews');
+reset role;
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"33333333-3333-3333-3333-333333333333","role":"authenticated"}';
+update public.reviews set status = 'hidden' where author_id = '55555555-5555-5555-5555-555555555555';
+do $$ begin assert pg_temp.bal('55555555-5555-5555-5555-555555555555') = 0, 'hidden review kept its points'; end $$;
+select pg_temp.pass('hiding a review takes its points back');
+
+-- Admin: rules, adjustments, search.
+update public.point_rules set points = 25 where reason = 'review';
+do $$ begin assert (select points from public.point_rules where reason = 'review') = 25; end $$;
+select pg_temp.pass('admins change point values');
+do $$ begin assert public.admin_adjust_points('44444444-4444-4444-4444-444444444444', 300, 'Beta tester') = 300; end $$;
+do $$ begin assert (select count(*) from public.admin_find_visitors('dana')) = 1; end $$;
+do $$ begin assert (select visitors from public.admin_points_week()) >= 1; end $$;
+select pg_temp.pass('admins adjust points, find visitors and see the week');
+select pg_temp.expect_error($q$select public.admin_adjust_points('44444444-4444-4444-4444-444444444444', 0, null)$q$, 'adjustments cannot be zero');
+insert into public.vouchers (venue_id, title, cost, stock) values
+  ('aaaaaaaa-0000-0000-0000-000000000099', 'Free coffee', 200, 1),
+  ('aaaaaaaa-0000-0000-0000-000000000099', 'Pastry', 50, 10);
+select pg_temp.pass('admins add vouchers');
+reset role;
+
+-- Visitors: rules read-only, no vouchers of their own.
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"55555555-5555-5555-5555-555555555555","role":"authenticated"}';
+update public.point_rules set points = 999;
+do $$ begin assert (select max(points) from public.point_rules) < 999, 'a visitor changed point values'; end $$;
+select pg_temp.expect_error($q$insert into public.vouchers (venue_id, title, cost, stock) values ('aaaaaaaa-0000-0000-0000-000000000099', 'Mine', 1, 1)$q$, 'visitors cannot add vouchers');
+select pg_temp.expect_error($q$select * from public.redeem_voucher((select id from public.vouchers where title = 'Free coffee'))$q$, 'not enough points to redeem');
+select pg_temp.expect_error($q$select * from public.use_voucher_code('aaaaaaaa-0000-0000-0000-000000000099', 'ABC-DEF')$q$, 'visitors cannot check cafe codes');
+select pg_temp.pass('visitors cannot change rules or vouchers');
+
+-- Dana redeems: points go down, asking again returns the same running code, stock runs out.
+reset role;
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"44444444-4444-4444-4444-444444444444","role":"authenticated"}';
+create temp table r1 as select * from public.redeem_voucher((select id from public.vouchers where title = 'Free coffee'));
+do $$ begin
+  assert (select balance from r1) = 100, 'redeem should leave 100';
+  assert (select code from r1) ~ '^[A-Z2-9]{3}-[A-Z2-9]{3}$';
+  assert (select code from public.redeem_voucher((select id from public.vouchers where title = 'Free coffee'))) = (select code from r1), 'second redeem made a new code';
+  assert pg_temp.bal('44444444-4444-4444-4444-444444444444') = 100, 'second redeem charged again';
+end $$;
+select pg_temp.pass('redeeming spends points once and keeps one running code');
+reset role;
+insert into public.point_events (user_id, amount, reason) values ('55555555-5555-5555-5555-555555555555', 500, 'admin_adjustment');
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"55555555-5555-5555-5555-555555555555","role":"authenticated"}';
+select pg_temp.expect_error($q$select * from public.redeem_voucher((select id from public.vouchers where title = 'Free coffee'))$q$, 'all claimed when stock is used up');
+
+-- The cafe (here an admin) checks the code: once ok, then used.
+reset role;
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"33333333-3333-3333-3333-333333333333","role":"authenticated"}';
+do $$ declare c text := (select code from r1); begin
+  assert (select status from public.use_voucher_code('aaaaaaaa-0000-0000-0000-000000000099', lower(replace(c, '-', '')))) = 'ok', 'valid code refused';
+  assert (select visitor from public.use_voucher_code('aaaaaaaa-0000-0000-0000-000000000002', c)) is null;
+  assert (select status from public.use_voucher_code('aaaaaaaa-0000-0000-0000-000000000099', c)) = 'used', 'code worked twice';
+  assert (select status from public.use_voucher_code('aaaaaaaa-0000-0000-0000-000000000099', 'ZZZ-ZZZ')) = 'not_found';
+  assert (select used from public.venue_voucher_stats('aaaaaaaa-0000-0000-0000-000000000099') where title = 'Free coffee') = 1;
+end $$;
+select pg_temp.pass('codes work once, only at their own cafe');
+
+-- An unused code that runs out gives the points back.
+reset role;
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"44444444-4444-4444-4444-444444444444","role":"authenticated"}';
+select code from public.redeem_voucher((select id from public.vouchers where title = 'Pastry'));
+do $$ begin assert pg_temp.bal('44444444-4444-4444-4444-444444444444') = 50; end $$;
+reset role;
+update public.voucher_redemptions set expires_at = now() - interval '1 minute'
+ where voucher_id = (select id from public.vouchers where title = 'Pastry');
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"44444444-4444-4444-4444-444444444444","role":"authenticated"}';
+do $$ begin
+  assert public.settle_my_vouchers() = 1;
+  assert public.settle_my_vouchers() = 0, 'refunded twice';
+  assert pg_temp.bal('44444444-4444-4444-4444-444444444444') = 100, 'expired code not refunded';
+end $$;
+select pg_temp.pass('expired codes give the points back once');
+reset role;
+
+-- Daily limits.
+do $$ begin
+  for i in 1..7 loop perform public.award_points('55555555-5555-5555-5555-555555555555', 'amenity_confirm', gen_random_uuid()); end loop;
+  assert (select count(*) from public.point_events where user_id = '55555555-5555-5555-5555-555555555555' and reason = 'amenity_confirm') = 5, 'daily limit not applied';
+end $$;
+select pg_temp.pass('daily limits cap an action');
+update public.platform_settings set points_enabled = false, vouchers_enabled = false;
+
 rollback;
 \echo ALL RLS SMOKE TESTS PASSED

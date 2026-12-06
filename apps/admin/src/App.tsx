@@ -22,6 +22,9 @@ import { BillingList } from "@/pages/admin/billing/BillingList";
 import { VenueBilling } from "@/pages/admin/billing/VenueBilling";
 import { Moderation } from "@/pages/admin/Moderation";
 import { Settings } from "@/pages/admin/Settings";
+import { Points } from "@/pages/admin/Points";
+import { Vouchers } from "@/pages/admin/Vouchers";
+import { Rewards } from "@/pages/venue/Rewards";
 import { VenueForm } from "@/pages/admin/VenueForm";
 import { ScanWorkspace } from "@/pages/admin/ScanWorkspace";
 import { Venues } from "@/pages/admin/Venues";
@@ -135,6 +138,7 @@ export function App() {
               <Route path="reviews" element={<Reviews />} />
               <Route path="analytics" element={<Analytics />} />
               <Route path="billing" element={<Billing />} />
+              <Route path="rewards" element={<Rewards />} />
             </Route>
             <Route path="admin/approvals" element={<RequireAdmin><ApprovalsPage /></RequireAdmin>} />
             <Route path="admin/venues" element={<RequireAdmin><Venues /></RequireAdmin>} />
@@ -149,6 +153,8 @@ export function App() {
             <Route path="admin/amenity-catalog" element={<RequireAdmin><AmenityCatalog /></RequireAdmin>} />
             <Route path="admin/reviews" element={<RequireAdmin><Moderation /></RequireAdmin>} />
             <Route path="admin/settings" element={<RequireAdmin><Settings /></RequireAdmin>} />
+            <Route path="admin/points" element={<RequireAdmin><Points /></RequireAdmin>} />
+            <Route path="admin/vouchers" element={<RequireAdmin><Vouchers /></RequireAdmin>} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>

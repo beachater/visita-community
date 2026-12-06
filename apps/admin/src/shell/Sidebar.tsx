@@ -7,6 +7,7 @@ import { CONSUMER_URL, supabase } from "@/lib/supabase";
 import { navFor, venueIdFrom, venuePages, workspaceFor, type NavItem } from "@/routes/nav";
 import { AdminSidebar } from "./AdminSidebar";
 import { NAV_ICONS } from "./icons";
+import { useVouchersOn } from "@/lib/points/vouchers-on";
 
 // Two workspaces in one app (approved 2026-11-14). Admins in the admin pages
 // get the navy admin console; everything else is the cafe workspace: light,
@@ -76,7 +77,9 @@ function CafeSidebar({ onNavigate }: { onNavigate?: () => void }) {
   const email = session?.user.email ?? "";
 
   // On a cafe: that cafe's pages. Elsewhere: the owned cafes and claims, as before.
-  const pages = venueId ? venuePages(`/venue/${venueId}`) : null;
+  // Rewards (beta-test vouchers) only while an admin has them on.
+  const vouchersOn = useVouchersOn();
+  const pages = venueId ? [...venuePages(`/venue/${venueId}`), ...(vouchersOn ? [{ to: `/venue/${venueId}/rewards`, label: "Rewards", icon: "rewards" as const }] : [])] : null;
   const claims = groups.find((g) => g.label === "Claims");
   const cafes = groups.find((g) => g.label !== "Claims");
 

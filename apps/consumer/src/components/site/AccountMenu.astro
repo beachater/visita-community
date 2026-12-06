@@ -2,6 +2,7 @@
 import { buttonVariants } from "@visita/ui/button";
 import { cn } from "@visita/ui/utils";
 import { loginHref } from "./nav";
+import { pointsBalance, pointsSwitches } from "../../lib/points/server";
 
 // The header's account area, rendered as a server island (`server:defer`) so
 // prerendered pages stay cached and ship no auth script. The fallback in
@@ -19,6 +20,11 @@ if (user && Astro.locals.supabase) {
   name = data?.display_name ?? null;
   avatar = data?.avatar_url ?? null;
 }
+// Points beside the name, when an admin has points on.
+let points: number | null = null;
+if (user && Astro.locals.supabase && (await pointsSwitches(Astro.locals.supabase)).points) {
+  points = await pointsBalance(Astro.locals.supabase, user.id).catch(() => null);
+}
 const label = name ?? user?.email ?? "Your account";
 const initial = label.trim().charAt(0).toUpperCase() || "?";
 ---
@@ -32,6 +38,7 @@ const initial = label.trim().charAt(0).toUpperCase() || "?";
         <span class="grid size-8 place-items-center rounded-full bg-primary text-primary-foreground" aria-hidden="true">{initial}</span>
       )}
       <span class="hidden max-w-[10rem] truncate sm:inline">{name ?? "Account"}</span>
+      {points !== null && <span class="hidden rounded-full bg-accent px-2 py-0.5 text-xs font-bold text-primary md:inline">{points.toLocaleString("en-PH")} pts</span>}
     </a>
   ) : (
     <a data-sign-in href={loginHref(next)} class={cn(buttonVariants({ variant: "default", size: "sm" }), "rounded-full md:h-12 md:px-6 md:text-base md:shadow-float")}>Sign in</a>
