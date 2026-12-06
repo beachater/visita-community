@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { Button } from "@visita/ui/button";
 import { Input } from "@visita/ui/input";
 import { Switch } from "@visita/ui/switch";
+import { NativeSelect } from "@/components/NativeSelect";
 import { supabase } from "@/lib/supabase";
 
 // Admin > Vouchers, beta test (approved 2026-12-06): admins add rewards for a
@@ -101,7 +102,27 @@ export function Vouchers() {
             <Switch id="vouchers-on" checked={on} onCheckedChange={(v) => void switchOn(v)} className="mt-1" />
           </section>
 
-          <section className="overflow-x-auto rounded-card bg-card p-2 shadow-card">
+          {/* Phones: one card per voucher. */}
+          <ul className="grid gap-2 md:hidden">
+            {list.length === 0 && <li className="rounded-card bg-card p-4 text-muted-foreground shadow-card">No vouchers yet. Add one below.</li>}
+            {list.map((v) => (
+              <li key={v.id} className="flex items-start justify-between gap-3 rounded-card bg-card p-4 shadow-card">
+                <div className="grid min-w-0 gap-0.5">
+                  <b>{v.title}</b>
+                  <span className="text-sm text-muted-foreground">{v.venue_name}</span>
+                  <span className="text-sm">
+                    {v.cost} points · {v.used} used · {v.available} of {v.stock} left
+                  </span>
+                </div>
+                <label className="flex min-h-11 shrink-0 items-center gap-2 text-sm">
+                  On
+                  <Switch checked={v.active} onCheckedChange={(a) => void setActive(v, a)} aria-label={`${v.title} on`} />
+                </label>
+              </li>
+            ))}
+          </ul>
+
+          <section className="hidden overflow-x-auto rounded-card bg-card p-2 shadow-card md:block">
             <table className="w-full min-w-[40rem] text-sm">
               <thead>
                 <tr className="text-left text-[0.6875rem] font-bold tracking-[0.08em] text-muted-foreground uppercase">
@@ -139,10 +160,10 @@ export function Vouchers() {
               <label className="grid gap-1 text-sm">Reward<Input value={draft.title} maxLength={80} onChange={(e) => setDraft({ ...draft, title: e.target.value })} placeholder="Free brewed coffee" /></label>
               <label className="grid gap-1 text-sm">
                 Cafe
-                <select value={draft.venueId} onChange={(e) => setDraft({ ...draft, venueId: e.target.value })} className="h-9 rounded-md border border-input bg-transparent px-2 text-sm">
+                <NativeSelect value={draft.venueId} onChange={(e) => setDraft({ ...draft, venueId: e.target.value })}>
                   <option value="">Pick a partner cafe</option>
                   {venues.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
-                </select>
+                </NativeSelect>
               </label>
               <label className="grid gap-1 text-sm">Points<Input type="number" min={1} value={draft.cost} onChange={(e) => setDraft({ ...draft, cost: e.target.value })} /></label>
               <label className="grid gap-1 text-sm">How many<Input type="number" min={1} value={draft.stock} onChange={(e) => setDraft({ ...draft, stock: e.target.value })} /></label>

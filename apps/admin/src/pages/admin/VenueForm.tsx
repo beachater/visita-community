@@ -8,6 +8,7 @@ import { Input } from "@visita/ui/input";
 import { Label } from "@visita/ui/label";
 import { Textarea } from "@visita/ui/textarea";
 import { Switch } from "@visita/ui/switch";
+import { NativeSelect } from "@/components/NativeSelect";
 import { CONSUMER_URL, supabase } from "@/lib/supabase";
 import { describeEntry, toEntry } from "../venue/amenity-form";
 import { slugify, toVenueRow, type VenueFormState } from "./venue-form";
@@ -99,11 +100,11 @@ function AmenityEditor({ venue, onSaved }: { venue: AdminVenue; onSaved: () => v
                 {def.unit ? ` (${def.unit})` : ""}
               </span>
               {def.value_type === "boolean" ? (
-                <select aria-label={`${def.label} value`} value={d.value} onChange={(e) => set({ value: e.target.value })} className="h-9 rounded-md border border-input bg-transparent px-2 text-sm">
+                <NativeSelect aria-label={`${def.label} value`} value={d.value} onChange={(e) => set({ value: e.target.value })}>
                   <option value="">Not listed</option>
                   <option value="yes">Yes</option>
                   <option value="no">No</option>
-                </select>
+                </NativeSelect>
               ) : (
                 <Input aria-label={`${def.label} value`} value={d.value} onChange={(e) => set({ value: e.target.value })} placeholder={def.value_type === "list" ? "Comma-separated" : def.value_type} />
               )}

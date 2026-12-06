@@ -539,6 +539,32 @@ export function WalkToolbar({ editor }: { editor: WalkEditor }) {
   </nav>;
 }
 
+/**
+ * Shown instead of the setup below desktop width: the preview, the drawing
+ * tools and W/A/S/D walking need a big screen, a mouse and a keyboard.
+ */
+const DESKTOP = "(min-width: 1024px)";
+
+/** Desktop width (Tailwind lg) or wider, kept up to date as the window changes. */
+export function useWideScreen(): boolean {
+  const [wide, setWide] = useState(() => typeof window === "undefined" || window.matchMedia(DESKTOP).matches);
+  useEffect(() => {
+    const query = window.matchMedia(DESKTOP);
+    const on = () => setWide(query.matches);
+    on();
+    query.addEventListener("change", on);
+    return () => query.removeEventListener("change", on);
+  }, []);
+  return wide;
+}
+
+export function UseAComputerNotice() {
+  return <div role="note" className="grid gap-1 rounded-card border border-dashed bg-card p-5 shadow-card">
+    <p className="font-semibold">Use a computer for scan setup</p>
+    <p className="text-sm text-muted-foreground">Setting the entrance and drawing the walking area need a bigger screen, a mouse and a keyboard. Open this page on a computer to continue.</p>
+  </div>;
+}
+
 /** The view switch and the hint bar, laid over the preview. */
 export function WalkViewBar({ editor }: { editor: WalkEditor }) {
   return <>

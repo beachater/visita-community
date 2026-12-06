@@ -25,6 +25,28 @@ const LABELS: Partial<Record<Reason, [string, string]>> = {
 };
 const ORDER = Object.keys(LABELS) as Reason[];
 
+type SetRule = (reason: Reason, patch: Partial<Rule>) => void;
+
+function PointsInput({ rule, label, set, className }: { rule: Rule; label: string; set: SetRule; className: string }) {
+  return (
+    <Input type="number" min={0} max={1000} value={rule.points} onChange={(e) => set(rule.reason, { points: Math.min(1000, Math.max(0, Math.round(Number(e.target.value) || 0))) })} className={className} aria-label={`Points for ${label}`} />
+  );
+}
+
+function LimitInput({ rule, label, set, className }: { rule: Rule; label: string; set: SetRule; className: string }) {
+  return (
+    <Input
+      type="number"
+      min={1}
+      placeholder="No limit"
+      value={rule.daily_limit ?? ""}
+      onChange={(e) => set(rule.reason, { daily_limit: e.target.value ? Math.max(1, Math.round(Number(e.target.value) || 1)) : null })}
+      className={className}
+      aria-label={`Daily limit for ${label}`}
+    />
+  );
+}
+
 export function Points() {
   const [on, setOn] = useState<boolean | null>(null);
   const [saved, setSaved] = useState<Rule[]>([]);
@@ -113,7 +135,38 @@ export function Points() {
             <Switch id="points-on" checked={on} onCheckedChange={(v) => void switchOn(v)} className="mt-1" />
           </section>
 
-          <section className={cn("overflow-x-auto rounded-card bg-card p-2 shadow-card", !on && "opacity-70")}>
+          {/* Phones: one card per action, with full-size fields. */}
+          <ul className={cn("grid gap-2 md:hidden", !on && "opacity-70")}>
+            {rules.map((r) => {
+              const [label, note] = LABELS[r.reason]!;
+              return (
+                <li key={r.reason} className="grid gap-3 rounded-card bg-card p-4 shadow-card">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <b>{label}</b>
+                      {note && <div className="text-xs text-muted-foreground">{note}</div>}
+                    </div>
+                    <label className="flex min-h-11 shrink-0 items-center gap-2 text-sm">
+                      On
+                      <Switch checked={r.enabled} onCheckedChange={(v) => set(r.reason, { enabled: v })} aria-label={`${label} on`} />
+                    </label>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <label className="grid gap-1 text-xs text-muted-foreground">
+                      Points
+                      <PointsInput rule={r} label={label} set={set} className="h-11 w-full" />
+                    </label>
+                    <label className="grid gap-1 text-xs text-muted-foreground">
+                      Daily limit
+                      <LimitInput rule={r} label={label} set={set} className="h-11 w-full" />
+                    </label>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+
+          <section className={cn("hidden overflow-x-auto rounded-card bg-card p-2 shadow-card md:block", !on && "opacity-70")}>
             <table className="w-full min-w-[36rem] text-sm">
               <thead>
                 <tr className="text-left text-[0.6875rem] font-bold tracking-[0.08em] text-muted-foreground uppercase">
@@ -133,18 +186,10 @@ export function Points() {
                         {note && <div className="text-xs text-muted-foreground">{note}</div>}
                       </td>
                       <td className="px-3 py-2.5">
-                        <Input type="number" min={0} max={1000} value={r.points} onChange={(e) => set(r.reason, { points: Math.min(1000, Math.max(0, Math.round(Number(e.target.value) || 0))) })} className="h-9 w-20" aria-label={`Points for ${label}`} />
+                        <PointsInput rule={r} label={label} set={set} className="h-9 w-20" />
                       </td>
                       <td className="px-3 py-2.5">
-                        <Input
-                          type="number"
-                          min={1}
-                          placeholder="No limit"
-                          value={r.daily_limit ?? ""}
-                          onChange={(e) => set(r.reason, { daily_limit: e.target.value ? Math.max(1, Math.round(Number(e.target.value) || 1)) : null })}
-                          className="h-9 w-28"
-                          aria-label={`Daily limit for ${label}`}
-                        />
+                        <LimitInput rule={r} label={label} set={set} className="h-9 w-28" />
                       </td>
                       <td className="px-3 py-2.5">
                         <Switch checked={r.enabled} onCheckedChange={(v) => set(r.reason, { enabled: v })} aria-label={`${label} on`} />

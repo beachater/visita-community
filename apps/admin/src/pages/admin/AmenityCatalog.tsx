@@ -10,6 +10,7 @@ import { Label } from "@visita/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@visita/ui/select";
 import { Switch } from "@visita/ui/switch";
 import { cn } from "@visita/ui/utils";
+import { PHONE_ICON_SM } from "@/components/touch";
 import { supabase } from "@/lib/supabase";
 import { canFilter, keyFromLabel, newAmenityError, nextSortOrder, VALUE_TYPES, type NewAmenity, type ValueType } from "./amenity-catalog";
 
@@ -142,8 +143,8 @@ export function AmenityCatalog() {
               return (
                 <li key={d.key} className={cn("grid items-center gap-3 px-5 py-3.5 md:grid-cols-[4.5rem_minmax(0,1fr)_7rem_7rem_7rem_7rem_3rem]", !d.is_active && "opacity-60")}>
                   <div className="flex gap-1">
-                    <Button variant="ghost" size="icon-sm" aria-label={`Move ${d.label} up`} disabled={i === 0 || disabled} onClick={() => void move(i, -1)}><ArrowUp /></Button>
-                    <Button variant="ghost" size="icon-sm" aria-label={`Move ${d.label} down`} disabled={i === defs.length - 1 || disabled} onClick={() => void move(i, 1)}><ArrowDown /></Button>
+                    <Button variant="ghost" size="icon-sm" className={PHONE_ICON_SM} aria-label={`Move ${d.label} up`} disabled={i === 0 || disabled} onClick={() => void move(i, -1)}><ArrowUp /></Button>
+                    <Button variant="ghost" size="icon-sm" className={PHONE_ICON_SM} aria-label={`Move ${d.label} down`} disabled={i === defs.length - 1 || disabled} onClick={() => void move(i, 1)}><ArrowDown /></Button>
                   </div>
                   <div className="flex min-w-0 items-center gap-3">
                     <span className="grid size-9 shrink-0 place-items-center rounded-full bg-accent text-primary" aria-hidden="true"><Icon className="size-4.5" /></span>
@@ -159,7 +160,7 @@ export function AmenityCatalog() {
                     </div>
                   </div>
                   <span className="text-sm">{typeLabel(d.value_type)}</span>
-                  <label className="flex items-center gap-2 text-sm">
+                  <label className="flex min-h-11 items-center gap-2 text-sm md:min-h-0">
                     <Switch
                       checked={d.is_filterable}
                       disabled={disabled || !canFilter(d.value_type) || !d.is_active}
@@ -168,7 +169,7 @@ export function AmenityCatalog() {
                     />
                     <span className="md:sr-only">{canFilter(d.value_type) ? "Map filter" : "Not filterable"}</span>
                   </label>
-                  <label className="flex items-center gap-2 text-sm" title="On: an owner's change waits for admin approval. Off: it goes live right away.">
+                  <label className="flex min-h-11 items-center gap-2 text-sm md:min-h-0" title="On: an owner's change waits for admin approval. Off: it goes live right away.">
                     <Switch
                       checked={d.requires_verification}
                       disabled={disabled}
@@ -177,7 +178,7 @@ export function AmenityCatalog() {
                     />
                     <span className="text-xs text-muted-foreground">{d.requires_verification ? "Need approval" : "Go live"}</span>
                   </label>
-                  <label className="flex items-center gap-2 text-sm">
+                  <label className="flex min-h-11 items-center gap-2 text-sm md:min-h-0">
                     <Switch
                       checked={d.is_active}
                       disabled={disabled}
@@ -186,7 +187,7 @@ export function AmenityCatalog() {
                     />
                     <span className="md:sr-only">Shown</span>
                   </label>
-                  <Button variant="ghost" size="icon-sm" aria-label={`Edit ${d.label}`} onClick={() => setEditing(d)}><Pencil /></Button>
+                  <Button variant="ghost" size="icon-sm" className={PHONE_ICON_SM} aria-label={`Edit ${d.label}`} onClick={() => setEditing(d)}><Pencil /></Button>
                 </li>
               );
             })}
@@ -266,7 +267,7 @@ function AddDialog({ open, onOpenChange, existing, onAdded }: { open: boolean; o
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Add an amenity</DialogTitle>
           <DialogDescription>Something cafes can list, like “Pet friendly” or “Smoking area”. Owners and admins can then fill it in for each cafe.</DialogDescription>
@@ -341,7 +342,7 @@ function EditDialog({ def, onClose, onSave }: { def: Def; onClose: () => void; o
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Edit {def.label}</DialogTitle>
           <DialogDescription>
