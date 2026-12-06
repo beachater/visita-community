@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Box, ChevronUp, Compass, Heart, SlidersHorizontal, Star } from "lucide-react";
 import { BottomSheet } from "@visita/ui/bottom-sheet";
 import { Label } from "@visita/ui/label";
@@ -39,9 +39,11 @@ interface Props {
   threeDOnly?: boolean;
   onToggleThreeD?: () => void;
   selected?: boolean;
+  /** Phone home (option D, approved 2026-12-06): search and the quick filters as the sheet's first two rows. */
+  head?: ReactNode;
 }
 
-export function Dock({ scanned, topPicks, saved, matches, filters, filterOptions, onChangeFilters, showUnknown, onShowUnknown, hiddenForMissingData, activeFilters, onOpenFilters, onPick, home = false, openNow = false, onToggleOpenNow, threeDOnly = false, onToggleThreeD, selected = false }: Props) {
+export function Dock({ scanned, topPicks, saved, matches, filters, filterOptions, onChangeFilters, showUnknown, onShowUnknown, hiddenForMissingData, activeFilters, onOpenFilters, onPick, home = false, openNow = false, onToggleOpenNow, threeDOnly = false, onToggleThreeD, selected = false, head }: Props) {
   const [panel, setPanel] = useState<Panel>(null);
   // Phone sheet, folded to a slim bar so the map gets the screen. Remembered
   // on this device; it can't fold while the privacy notice inside it waits
@@ -111,12 +113,13 @@ export function Dock({ scanned, topPicks, saved, matches, filters, filterOptions
         >
           <span className="h-1.5 w-10 rounded-full bg-border" aria-hidden="true" />
         </button>
-        {folded ? (
+        {head && <div className="grid gap-2.5 px-3.5">{head}</div>}
+        {folded ? (head ? null : (
           <button type="button" onClick={() => setFolded(false)} className="flex min-h-11 items-center justify-between gap-3 px-4.5 text-left">
             <span className="font-display text-lg">{scanned.length > 0 ? "Step inside before you go" : "Cafes in CDO"}</span>
             <span className="inline-flex items-center gap-1 text-sm font-semibold text-primary">{matches.length} cafes <ChevronUp className="size-4" aria-hidden="true" /></span>
           </button>
-        ) : (<>
+        )) : (<>
         <ConsentInline />
         <div className="flex items-baseline justify-between gap-3 px-4.5">
           <h2 className="text-xl">{scanned.length > 0 ? "Step inside before you go" : "Cafes in CDO"}</h2>

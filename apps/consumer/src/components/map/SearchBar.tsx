@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { Search, X } from "lucide-react";
 import { cn } from "@visita/ui/utils";
 import { useStore } from "@nanostores/react";
@@ -22,9 +22,13 @@ interface Props {
   rail?: boolean;
   /** Results open under the surrounding bar (its full width), not just the field. */
   wide?: boolean;
+  /** Results open above the field (search near the bottom of the screen). */
+  above?: boolean;
+  /** Beside the field, e.g. your picture in the phone sheet. */
+  after?: ReactNode;
 }
 
-export function SearchBar({ venues, onPick, home = false, rail = false, wide = false }: Props) {
+export function SearchBar({ venues, onPick, home = false, rail = false, wide = false, above = false, after }: Props) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const recentSlugs = useStore($recent);
@@ -98,10 +102,11 @@ export function SearchBar({ venues, onPick, home = false, rail = false, wide = f
           </button>
         )}
       </label>
+      {after}
       </div>
 
       {open && (list.length > 0 || !showingRecent) && (
-        <div id={listId} className={cn("surface-raised absolute inset-x-0 z-20 max-h-[50dvh] overflow-y-auto rounded-card px-4 py-2", wide ? "top-[calc(100%+0.5rem)]" : home || rail ? "top-[3.75rem]" : "top-14")}>
+        <div id={listId} className={cn("surface-raised absolute inset-x-0 z-20 max-h-[50dvh] overflow-y-auto rounded-card px-4 py-2", above ? "bottom-[calc(100%+0.5rem)]" : wide ? "top-[calc(100%+0.5rem)]" : home || rail ? "top-[3.75rem]" : "top-14")}>
           {showingRecent && <p className="px-1 pt-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">Recently viewed</p>}
           <VenueList venues={list} onPick={pick} empty={`No cafes on Visita match "${query.trim()}" yet.`} />
         </div>

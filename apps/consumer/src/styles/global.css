@@ -59,6 +59,9 @@
   .map-home .maplibregl-ctrl-bottom-right {
     bottom: calc(var(--peek-h, 14rem) + 0.5rem + var(--consent-h, 0px));
   }
+  /* Phone map (option D, approved 2026-12-06): only the Visita chip floats at
+     the top; your picture and the menu sit beside search in the sheet. */
+  .map-home-header .account-chip { display: none; }
   /* Phone home: the privacy notice lives inside the cafe sheet instead of a
      bar over it. If the sheet is closed (a cafe is selected), the bar shows. */
   body:has(.map-home-peek) #consent-banner { display: none; }
