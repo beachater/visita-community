@@ -39,7 +39,15 @@ export function heatGrid(peak: PeakCell[]): { rows: number[][]; max: number } {
   return { rows, max };
 }
 
-const manilaDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" });
+/** The busiest day-and-hour cells, most views first (ties: earlier in the week, then earlier in the day). */
+export function topCells(peak: PeakCell[], n = 3): PeakCell[] {
+  return peak
+    .filter((c) => c.count > 0)
+    .sort((a, b) => b.count - a.count || a.dow - b.dow || a.hour - b.hour)
+    .slice(0, n);
+}
+
+const manilaDate =new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" });
 
 /** Every Manila date in the range, with zeros where nothing happened. */
 export function fillDays(daily: DayPoint[], range: { from: string; to: string }): DayPoint[] {

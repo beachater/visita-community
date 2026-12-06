@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compact, fillDays, heatGrid, rangeFor, share } from "./analytics-data";
+import { compact, fillDays, heatGrid, rangeFor, share, topCells } from "./analytics-data";
 
 describe("rangeFor", () => {
   it("covers the last N days up to now", () => {
@@ -46,5 +46,13 @@ describe("compact / share", () => {
   it("shows a share as a whole percent, or a dash when there's nothing to divide", () => {
     expect(share(0.2517)).toBe("25%");
     expect(share(null)).toBe("–");
+  });
+});
+
+describe("topCells", () => {
+  it("lists the busiest hours first, ties earlier in the week", () => {
+    const cells = [{ dow: 6, hour: 14, count: 9 }, { dow: 1, hour: 8, count: 3 }, { dow: 3, hour: 19, count: 9 }, { dow: 2, hour: 9, count: 0 }, { dow: 5, hour: 12, count: 4 }];
+    expect(topCells(cells)).toEqual([{ dow: 3, hour: 19, count: 9 }, { dow: 6, hour: 14, count: 9 }, { dow: 5, hour: 12, count: 4 }]);
+    expect(topCells([])).toEqual([]);
   });
 });

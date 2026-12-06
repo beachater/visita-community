@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { cn } from "@visita/ui/utils";
 import { supabase } from "@/lib/supabase";
-import { compact, FILTER_LABEL, fillDays, heatGrid, rangeFor, share, type DayPoint, type VenueStats } from "./analytics-data";
+import { compact, FILTER_LABEL, fillDays, heatGrid, rangeFor, share, topCells, type DayPoint, type PeakCell, type VenueStats } from "./analytics-data";
 import { useVenue } from "./VenueLayout";
 
 // PRD 4.4 analytics for owners: totals only, from venue_stats(). Counted only
@@ -28,6 +28,7 @@ const SERIES: { key: keyof Omit<DayPoint, "day">; label: string; color: string }
   { key: "directions_tap", label: "Directions taps", color: "var(--series-3)" },
 ];
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const shortDate = (day: string) => new Intl.DateTimeFormat("en-PH", { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`));
 const hourLabel = (h: number) => `${h % 12 === 0 ? 12 : h % 12}${h < 12 ? "am" : "pm"}`;
 
@@ -42,7 +43,7 @@ function StatTile({ label, value, note }: { label: string; value: string; note?:
   return (
     <div className="grid content-start gap-1 rounded-card border bg-card shadow-card p-4">
       <p className="text-sm text-muted-foreground">{label}</p>
-      <p className="text-3xl font-semibold">{value}</p>
+      <p className="text-2xl font-semibold sm:text-3xl">{value}</p>
       {note && <p className="text-xs text-muted-foreground">{note}</p>}
     </div>
   );
@@ -215,6 +216,32 @@ function Heatmap({ grid }: { grid: { rows: number[][]; max: number } }) {
   );
 }
 
+function BusiestTimes({ peak, views }: { peak: PeakCell[]; views: number }) {
+  const top = topCells(peak, 3);
+  return (
+    <div className="grid gap-2 md:hidden">
+      <h4 className="text-sm font-medium">Busiest times</h4>
+      {views < 5 ? (
+        <p className="text-sm text-muted-foreground">Not enough views yet to show busy times.</p>
+      ) : (
+        <ol className="grid gap-1.5">
+          {top.map((c, i) => (
+            <li key={`${c.dow}-${c.hour}`} className="flex items-center gap-3 rounded-2xl bg-muted px-3.5 py-2.5 text-sm">
+              <span className="grid size-6 shrink-0 place-items-center rounded-full bg-card text-xs font-bold">{i + 1}</span>
+              <span className="flex-1">
+                {DAY_NAMES[c.dow - 1]}, {hourLabel(c.hour)}–{hourLabel((c.hour + 1) % 24)}
+              </span>
+              <span className="font-semibold tabular-nums">
+                {c.count} {c.count === 1 ? "view" : "views"}
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+  );
+}
+
 function FilterBars({ filters }: { filters: VenueStats["filters"] }) {
   const max = Math.max(1, ...filters.map((f) => f.count));
   return (
@@ -307,7 +334,7 @@ export function Analytics() {
       {!stats && !error && <p className="text-muted-foreground">Loading…</p>}
       {stats && t && (
         <>
-          <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
             <StatTile label="Profile views" value={compact(t.profile_view)} />
             <StatTile label="Walkthrough opens" value={compact(t.walkthrough_open)} />
             <StatTile label="Directions taps" value={compact(t.directions_tap)} />
@@ -386,7 +413,17 @@ export function Analytics() {
                 </table>
               }
             >
-              {grid.max === 0 ? <p className="text-sm text-muted-foreground">No profile views in this range yet.</p> : <Heatmap grid={grid} />}
+              {grid.max === 0 ? (
+                <p className="text-sm text-muted-foreground">No profile views in this range yet.</p>
+              ) : (
+                <>
+                  {/* Phones: the 24-column grid is too small to read, so the top three hours instead. */}
+                  <BusiestTimes peak={stats.peak} views={t.profile_view} />
+                  <div className="hidden md:block">
+                    <Heatmap grid={grid} />
+                  </div>
+                </>
+              )}
             </Section>
 
             <Section title="Filters that brought people in" subtitle="Filters that were on when someone opened your cafe">

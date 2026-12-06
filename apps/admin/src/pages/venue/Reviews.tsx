@@ -4,6 +4,7 @@ import { Star } from "lucide-react";
 import { Button } from "@visita/ui/button";
 import { Textarea } from "@visita/ui/textarea";
 import { cn } from "@visita/ui/utils";
+import { PHONE_SM } from "@/components/touch";
 import { CONSUMER_URL, supabase } from "@/lib/supabase";
 import { useVenue } from "./VenueLayout";
 
@@ -59,10 +60,10 @@ function ReplyBox({ review, onSaved }: { review: ReviewRow; onSaved: () => void 
         <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Your reply</p>
         <p className="whitespace-pre-line">{review.reply}</p>
         <div className="flex gap-2">
-          <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
+          <Button variant="ghost" size="sm" className={PHONE_SM} onClick={() => setEditing(true)}>
             Edit
           </Button>
-          <Button variant="ghost" size="sm" onClick={() => void remove()}>
+          <Button variant="ghost" size="sm" className={PHONE_SM} onClick={() => void remove()}>
             Remove
           </Button>
         </div>
@@ -70,7 +71,7 @@ function ReplyBox({ review, onSaved }: { review: ReviewRow; onSaved: () => void 
     );
   if (!editing)
     return (
-      <Button variant="outline" size="sm" className="w-fit" onClick={() => setEditing(true)}>
+      <Button variant="outline" size="sm" className={cn(PHONE_SM, "w-fit")} onClick={() => setEditing(true)}>
         Reply publicly
       </Button>
     );
@@ -78,10 +79,10 @@ function ReplyBox({ review, onSaved }: { review: ReviewRow; onSaved: () => void 
     <div className="grid gap-2">
       <Textarea aria-label="Your public reply" value={text} maxLength={2000} onChange={(e) => setText(e.target.value)} placeholder="Thank them, or answer their point. Everyone can read this." />
       <div className="flex gap-2">
-        <Button size="sm" onClick={() => void save()} disabled={saving || !text.trim()}>
+        <Button size="sm" className={PHONE_SM} onClick={() => void save()} disabled={saving || !text.trim()}>
           {saving ? "Posting…" : "Post reply"}
         </Button>
-        <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
+        <Button size="sm" className={PHONE_SM} variant="ghost" onClick={() => setEditing(false)}>
           Cancel
         </Button>
       </div>
