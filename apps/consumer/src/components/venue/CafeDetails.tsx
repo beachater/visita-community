@@ -9,6 +9,8 @@ import { formatPhp, scanDate } from "@/lib/venue/scan";
 import { $saved, toggleSaved } from "@/lib/visitor/stores";
 import { AccuracyCheck } from "./AccuracyCheck";
 import { HoursFold } from "./HoursFold";
+import { CheckInCard } from "../visits/CheckInCard";
+import { VISITS_PREVIEW } from "@/lib/visits/preview";
 import { EventList } from "./EventList";
 import { FactGroups } from "./FactGroups";
 import { OccupancyPill } from "./OccupancyPill";
@@ -34,6 +36,9 @@ export interface DetailsCafe {
   menu: MenuItem[];
   /** Map venues can be unscanned; walkthrough cafes always are scanned. */
   scanned?: boolean;
+  /** For showing Check in only near the cafe. */
+  lat?: number | null;
+  lng?: number | null;
   /** Owner-written "About this cafe". */
   description?: string | null;
 }
@@ -234,6 +239,9 @@ export function CafeDetails({ cafe, definitions, tone, showName = true, onClose,
       <div className={cn("grid gap-5", tabs && ["[&>*+*]:border-t [&>*+*]:pt-5", dark ? "[&>*+*]:border-white/15" : "[&>*+*]:border-accent"])}>
       {/* Hours, folded: open or closed first, the week on tap. */}
       <HoursFold hours={cafe.hours} tone={tone} />
+
+      {/* Check in (UI first, approved 2026-12-06): only near the cafe; local dev, sample numbers. */}
+      {VISITS_PREVIEW && <CheckInCard slug={cafe.slug} lat={cafe.lat ?? null} lng={cafe.lng ?? null} tone={tone} />}
 
       {/* The cafe's own words, right after the room; marked as theirs. */}
       {cafe.description && (

@@ -1,0 +1,44 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { CONTENT_PREVIEW, POST_TYPE_LABEL, SAMPLE_POSTS, postDate } from "../../lib/content/preview";
+
+// The Visita blog (approved 2026-12-06, board BlogIndex): local guides, cafe
+// spotlights and the monthly round-up. UI first: sample posts, local dev only.
+export const prerender = false;
+if (!CONTENT_PREVIEW) return Astro.rewrite("/404");
+const [featured, ...rest] = SAMPLE_POSTS;
+---
+
+<BaseLayout title="Blog" description="Guides to Cagayan de Oro's cafes, from people who've been inside.">
+  <main class="mx-auto grid max-w-6xl gap-6 px-4 pt-8 pb-10 md:pt-12">
+    <header class="grid gap-2">
+      <h1 class="text-4xl leading-[1.05] sm:text-5xl">The Visita blog</h1>
+      <p class="text-muted-foreground sm:text-lg">Guides to Cagayan de Oro's cafes, from people who've been inside.</p>
+    </header>
+    {featured && (
+      <a href={`/blog/${featured.slug}`} class="grid overflow-hidden rounded-card bg-card shadow-card transition-transform hover:-translate-y-0.5 md:grid-cols-[1.3fr_1fr]">
+        <span class="min-h-52 md:min-h-72" style={`background:${featured.tone}`} aria-hidden="true"></span>
+        <span class="grid content-center gap-2.5 p-6 md:p-8">
+          <span class="text-xs font-bold tracking-[0.1em] text-primary uppercase">{POST_TYPE_LABEL[featured.type]}</span>
+          <b class="font-display text-3xl leading-tight">{featured.title}</b>
+          <span class="text-muted-foreground">{featured.excerpt}</span>
+          <span class="text-xs text-muted-foreground">By {featured.author} · {postDate(featured.published_at)} · {featured.minutes} min read</span>
+        </span>
+      </a>
+    )}
+    <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {rest.map((p) => (
+        <li>
+          <a href={`/blog/${p.slug}`} class="grid h-full overflow-hidden rounded-card bg-card shadow-card transition-transform hover:-translate-y-0.5">
+            <span class="h-40" style={`background:${p.tone}`} aria-hidden="true"></span>
+            <span class="grid content-start gap-1.5 p-4">
+              <span class="text-xs font-bold tracking-[0.1em] text-primary uppercase">{POST_TYPE_LABEL[p.type]}</span>
+              <b class="text-lg leading-snug">{p.title}</b>
+              <span class="text-sm text-muted-foreground">{p.excerpt}</span>
+            </span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </main>
+</BaseLayout>

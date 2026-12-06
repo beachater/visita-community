@@ -9,6 +9,7 @@ import {
   FileText,
   Flag,
   Coins,
+  Newspaper,
   Gift,
   Ticket,
   LayoutDashboard,
@@ -45,4 +46,5 @@ export const NAV_ICONS: Record<NavIcon, LucideIcon> = {
   points: Coins,
   vouchers: Ticket,
   rewards: Gift,
+  blog: Newspaper,
 };

@@ -1,0 +1,20 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { EventsBrowser } from "../../components/content/EventsBrowser";
+import { CONTENT_PREVIEW } from "../../lib/content/preview";
+
+// Events in CDO (approved 2026-12-06). UI first: sample events, local dev only.
+export const prerender = false;
+if (!CONTENT_PREVIEW) return Astro.rewrite("/404");
+---
+
+<BaseLayout title="Events in Cagayan de Oro" description="Open mics, promos and meetups at Cagayan de Oro's cafes, posted by the cafes themselves.">
+  <main class="mx-auto grid max-w-6xl gap-5 px-4 pt-8 pb-10 md:pt-12">
+    <header class="grid gap-2">
+      <h1 class="text-4xl leading-[1.05] sm:text-5xl">Events in Cagayan de Oro</h1>
+      <p class="max-w-[60ch] text-muted-foreground sm:text-lg">Open mics, promos and meetups at local cafes, posted by the cafes themselves.</p>
+    </header>
+    <EventsBrowser client:load />
+    <p class="text-sm text-muted-foreground">Own a cafe? Post your events from your Visita workspace and they show here.</p>
+  </main>
+</BaseLayout>

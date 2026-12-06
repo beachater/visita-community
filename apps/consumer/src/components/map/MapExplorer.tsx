@@ -34,6 +34,7 @@ import { FilterPanel, FilterSheet } from "./FilterSheet";
 import { HomeRail } from "./HomeRail";
 import { PinCard } from "./PinCard";
 import { SearchBar } from "./SearchBar";
+import { MenuAvatar } from "./MenuAvatar";
 import { VenuePin } from "./VenuePin";
 import { BASEMAP_KEY, setupMapLibre } from "./setup";
 
@@ -234,6 +235,27 @@ export function MapExplorer({ mode, title, lede }: Props) {
   }, [data]);
   const toggleOpenNow = () => { setOpenNow((value) => !value); setSelected(null); };
   const toggleThreeD = () => { setThreeDOnly((value) => !value); setSelected(null); };
+  // Phone home (option D, approved 2026-12-06, Apple Maps style): search with
+  // your picture, then the quick filters, as the first two rows of the cafe
+  // sheet. The top of the screen is just the map and the Visita chip.
+  const sheetChip = "inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-muted px-3.5 text-sm font-medium";
+  const [sheetSearching, setSheetSearching] = useState(false);
+  const phoneHead = data && mode === "hero" && !railMode && (
+    <>
+      {/* Search here honours the chips and filters, so they narrow the results as you type. */}
+      <SearchBar venues={visibleResult.shown} onPick={select} home inline onOpenChange={setSheetSearching} after={<MenuAvatar />} below={
+      <div className="mt-2.5 flex gap-2 overflow-x-auto [scrollbar-width:none]" aria-label="Quick cafe filters">
+        <button type="button" className={cn(sheetChip, threeDOnly && "bg-foreground text-white")} aria-pressed={threeDOnly} onClick={toggleThreeD}>
+          <Box className="size-4" aria-hidden="true" /> 3D only
+        </button>
+        <button type="button" className={cn(sheetChip, openNow && "bg-foreground text-white")} aria-pressed={openNow} onClick={toggleOpenNow}>Open now</button>
+        <button type="button" className={sheetChip} onClick={() => setFiltersOpen(true)}>
+          <SlidersHorizontal className="size-4" aria-hidden="true" /> Filters{activeFilterCount(filters) > 0 && ` (${activeFilterCount(filters)})`}
+        </button>
+      </div>
+      } />
+    </>
+  );
   const browseDock = data && !railMode && (
     <Dock
       scanned={lists.scanned}
@@ -255,6 +277,8 @@ export function MapExplorer({ mode, title, lede }: Props) {
       threeDOnly={threeDOnly}
       onToggleThreeD={toggleThreeD}
       selected={Boolean(selectedVenue || selectedOther || routeTo)}
+      head={phoneHead}
+      searching={sheetSearching}
     />
   );
 
@@ -356,8 +380,6 @@ export function MapExplorer({ mode, title, lede }: Props) {
       }
     : { top: 200, right: 24, bottom: (routeTo ? 240 : cardHeight) + 24, left: 24 };
 
-  const quickChip = "surface-raised pointer-events-auto inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium";
-  const quickChipOn = "bg-foreground! text-white";
 
   return (
     <div
@@ -474,18 +496,8 @@ export function MapExplorer({ mode, title, lede }: Props) {
         className={cn("pointer-events-none absolute z-20", mode === "hero" ? "map-home-search" : "left-[6.75rem] right-3 sm:left-auto sm:w-[26rem]")}
         style={mode === "full" ? { top: "max(0.75rem, env(safe-area-inset-top))" } : undefined}
       >
-        {data && <SearchBar venues={venues} onPick={select} home={mode === "hero"} />}
-        {mode === "hero" && data && (
-          <div className="mt-2.5 flex gap-2" aria-label="Quick cafe filters">
-            <button type="button" className={cn(quickChip, threeDOnly && quickChipOn)} aria-pressed={threeDOnly} onClick={toggleThreeD}>
-              <Box className="size-4" aria-hidden="true" /> 3D only
-            </button>
-            <button type="button" className={cn(quickChip, openNow && quickChipOn)} aria-pressed={openNow} onClick={toggleOpenNow}>Open now</button>
-            <button type="button" className={quickChip} onClick={() => setFiltersOpen(true)}>
-              <SlidersHorizontal className="size-4" aria-hidden="true" /> Filters{activeFilterCount(filters) > 0 && ` (${activeFilterCount(filters)})`}
-            </button>
-          </div>
-        )}
+        {/* Phone home: search and filters live in the sheet (phoneHead); /explore's full mode keeps its search here. */}
+        {data && mode !== "hero" && <SearchBar venues={venues} onPick={select} />}
         {mode === "hero" && <div className="relative z-10">{browseDock}</div>}
       </div>}
 

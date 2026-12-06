@@ -1,0 +1,28 @@
+---
+import { Box, ChevronRight } from "lucide-react";
+import type { CafeCard } from "../../lib/content/preview";
+
+// A live cafe card inside a blog post (approved 2026-12-06, board BlogPost):
+// from Visita's own data, with Step inside for scanned cafes. Navy, not
+// amber: a post can hold several cards and amber is one per screen.
+interface Props {
+  cafe: CafeCard;
+}
+const { cafe } = Astro.props;
+---
+
+<div class="not-prose my-2 flex flex-wrap items-center gap-3.5 rounded-card bg-card p-3.5 shadow-card sm:flex-nowrap">
+  <a href={`/cafe/${cafe.slug}`} class="flex min-w-0 flex-1 items-center gap-3.5">
+    <span class="h-16 w-20 shrink-0 rounded-2xl bg-navy" aria-hidden="true"></span>
+    <span class="grid min-w-0 gap-0.5">
+      <b class="truncate">{cafe.name}</b>
+      <span class="truncate text-sm text-muted-foreground">{cafe.facts}</span>
+    </span>
+    {!cafe.scanned && <ChevronRight className="ml-auto size-5 shrink-0 text-primary" aria-hidden="true" />}
+  </a>
+  {cafe.scanned && (
+    <a href={`/cafe/${cafe.slug}`} class="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-scan px-5 text-sm font-bold text-white hover:bg-scan/90 sm:w-auto">
+      <Box className="size-4 text-gold" aria-hidden="true" /> Step inside in 3D
+    </a>
+  )}
+</div>

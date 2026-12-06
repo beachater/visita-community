@@ -4,6 +4,7 @@ import { buttonVariants } from "@visita/ui/button";
 import { cn } from "@visita/ui/utils";
 import AccountMenu from "./AccountMenu.astro";
 import { PRIMARY_NAV, isCurrent, loginHref, pagePath } from "./nav";
+import { CONTENT_PREVIEW, PREVIEW_NAV } from "../../lib/content/preview";
 
 // Zero-JS header: links are plain anchors and the mobile menu is a native
 // <dialog> opened by a few lines of script, so no framework ships to every page.
@@ -12,6 +13,10 @@ const path = Astro.url.pathname;
 const here = pagePath(path);
 interface Props { map?: boolean }
 const { map = false } = Astro.props;
+// Events and Blog join the header in local dev (UI first, approved 2026-12-06).
+const NAV = CONTENT_PREVIEW ? PREVIEW_NAV : PRIMARY_NAV;
+// The phone menu keeps About (on computers it moved to the footer).
+const MENU_NAV = CONTENT_PREVIEW ? [...PREVIEW_NAV, { href: "/about", label: "About" }] : PRIMARY_NAV;
 ---
 
 <!-- One header everywhere (approved split header): phones get separate chips
@@ -27,7 +32,7 @@ const { map = false } = Astro.props;
 
       <nav aria-label="Main" class="hidden md:block">
         <ul class="flex items-center gap-0.5 rounded-full bg-muted p-1">
-          {PRIMARY_NAV.map((link) => (
+          {NAV.map((link) => (
             <li>
               <a
                 href={link.href}
@@ -76,7 +81,7 @@ const { map = false } = Astro.props;
       </div>
       <nav aria-label="Main" class="flex-1 overflow-y-auto px-3 py-2">
         <ul class="grid gap-1">
-          {PRIMARY_NAV.map((link) => (
+          {MENU_NAV.map((link) => (
             <li>
               <a
                 href={link.href}

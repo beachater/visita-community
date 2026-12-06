@@ -6,6 +6,8 @@ import { cn } from "@visita/ui/utils";
 import { loginHref } from "../components/site/nav";
 import { PointsOverview } from "../components/points/PointsOverview";
 import { loadPointsSummary } from "../lib/points/server";
+import { VisitsCard } from "../components/visits/VisitsCard";
+import { VISITS_PREVIEW } from "../lib/visits/preview";
 
 // "You" (approved 2026-12-01): replaces "Saved" in the header. Your account
 // and your saved cafes on one page. Signed in: who you are and Sign out, then
@@ -73,6 +75,9 @@ const card = "rounded-card bg-card p-4 shadow-card sm:p-5";
     }
 
     {points && <PointsOverview client:load summary={points} />}
+
+    {/* Your visits (UI first, approved 2026-12-06): local dev, sample data; ?demo shows it signed out. */}
+    {VISITS_PREVIEW && (user || Astro.url.searchParams.has("demo")) && <VisitsCard />}
 
     <section aria-labelledby="saved-title" class="grid gap-3">
       <h2 id="saved-title" class="font-display text-2xl">Saved cafes</h2>

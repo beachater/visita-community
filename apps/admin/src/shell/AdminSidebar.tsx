@@ -4,7 +4,8 @@ import { LogOut } from "lucide-react";
 import { cn } from "@visita/ui/utils";
 import { useAuth } from "@/auth/AuthProvider";
 import { supabase } from "@/lib/supabase";
-import { ADMIN_GROUPS, type QueueKey } from "@/routes/nav";
+import { ADMIN_GROUPS, type AdminItem, type QueueKey } from "@/routes/nav";
+import { CONTENT_PREVIEW } from "@/lib/content/preview";
 import { CafeViewPicker } from "./CafeViewPicker";
 import { NAV_ICONS } from "./icons";
 
@@ -23,6 +24,11 @@ async function queueCounts(): Promise<Partial<Record<QueueKey, number>>> {
   return { approvals, amenities, reports };
 }
 
+
+// Blog is UI-first (sample posts), local dev only for now.
+const GROUPS: { label: string; items: AdminItem[] }[] = CONTENT_PREVIEW
+  ? ADMIN_GROUPS.map((g) => (g.label === "Catalog" ? { ...g, items: [...g.items, { to: "/admin/blog", label: "Blog", icon: "blog" as const }] } : g))
+  : ADMIN_GROUPS;
 
 const row = "flex min-h-10 items-center gap-3 rounded-full px-3.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mist";
 
@@ -59,7 +65,7 @@ export function AdminSidebar({ onNavigate }: { onNavigate?: () => void }) {
       </div>
 
       <nav aria-label="Admin" className="scroll-soft -mx-1 grid flex-1 content-start gap-4 overflow-y-auto px-1">
-        {ADMIN_GROUPS.map((group) => (
+        {GROUPS.map((group) => (
           <section key={group.label} className="grid gap-0.5" aria-labelledby={`admin-nav-${group.label}`}>
             <h2 id={`admin-nav-${group.label}`} className="px-3.5 pb-1 text-[0.625rem] font-bold tracking-[0.14em] text-[#7fa6cc] uppercase">{group.label}</h2>
             <ul className="grid gap-0.5">
