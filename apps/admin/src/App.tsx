@@ -31,6 +31,7 @@ import { VenueForm } from "@/pages/admin/VenueForm";
 import { ScanWorkspace } from "@/pages/admin/ScanWorkspace";
 import { Venues } from "@/pages/admin/Venues";
 import { Analytics } from "@/pages/venue/Analytics";
+import { MonthlySummary } from "@/pages/venue/MonthlySummary";
 import { Billing } from "@/pages/venue/Billing";
 import { EventsEditor } from "@/pages/venue/EventsEditor";
 import { ListingEditor } from "@/pages/venue/ListingEditor";
@@ -57,12 +58,12 @@ function Shell() {
   useEffect(() => setMenuOpen(false), [pathname]);
 
   return (
-    <div className="min-h-dvh lg:grid lg:grid-cols-[17rem_minmax(0,1fr)]">
-      <aside className="sticky top-0 hidden h-dvh p-3 pr-0 lg:block">
+    <div className="min-h-dvh lg:grid lg:grid-cols-[17rem_minmax(0,1fr)] print:block">
+      <aside className="sticky top-0 hidden h-dvh p-3 pr-0 lg:block print:hidden">
         <Sidebar />
       </aside>
 
-      <header className="sticky top-0 z-40 px-3 lg:hidden" style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 0.75rem)" }}>
+      <header className="sticky top-0 z-40 px-3 lg:hidden print:hidden" style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 0.75rem)" }}>
         <div className="glass flex h-14 items-center gap-2 rounded-full pr-5 pl-2">
           <Button variant="ghost" size="icon" onClick={() => setMenuOpen(true)} aria-label="Open menu" aria-expanded={menuOpen}>
             <Menu aria-hidden="true" />
@@ -82,7 +83,7 @@ function Shell() {
         </SheetContent>
       </Sheet>
 
-      <main className={cn("mx-auto w-full min-w-0 max-w-[112rem] px-4 py-6 sm:px-6 lg:px-8 lg:py-8", venueId ? "pb-32 lg:pb-16" : "pb-16")}>
+      <main className={cn("mx-auto w-full min-w-0 max-w-[112rem] px-4 py-6 sm:px-6 lg:px-8 lg:py-8", venueId ? "pb-32 lg:pb-16" : "pb-16", "print:max-w-none print:p-0")}>
         <Outlet />
       </main>
 
@@ -139,6 +140,7 @@ export function App() {
               <Route path="events" element={<EventsEditor />} />
               <Route path="reviews" element={<Reviews />} />
               <Route path="analytics" element={<Analytics />} />
+              <Route path="summary" element={<MonthlySummary />} />
               <Route path="billing" element={<Billing />} />
               <Route path="rewards" element={<Rewards />} />
             </Route>

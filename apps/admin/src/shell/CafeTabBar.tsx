@@ -14,7 +14,7 @@ export function CafeTabBar({ venueId }: { venueId: string }) {
   return (
     <nav
       aria-label="Your cafe"
-      className="glass fixed inset-x-3 z-40 grid h-17 grid-cols-4 items-center rounded-full px-1.5 lg:hidden"
+      className="glass fixed inset-x-3 z-40 grid h-17 grid-cols-4 items-center rounded-full px-1.5 lg:hidden print:hidden"
       style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 1rem)" }}
     >
       {tabs.map((t) => {

@@ -12,7 +12,7 @@ describe("navFor", () => {
     const [cafes] = navFor({ isAdmin: false, claims: [claim({})] }, "/status");
     expect(cafes!.label).toBe("Your cafe");
     expect(cafes!.items[0]).toMatchObject({ to: "/venue/v1", label: "Sonny's", expanded: true });
-    expect(cafes!.items[0]!.children!.map((c) => c.to)).toEqual(["/venue/v1", "/venue/v1/listing", "/venue/v1/events", "/venue/v1/reviews", "/venue/v1/analytics", "/venue/v1/billing"]);
+    expect(cafes!.items[0]!.children!.map((c) => c.to)).toEqual(["/venue/v1", "/venue/v1/listing", "/venue/v1/events", "/venue/v1/reviews", "/venue/v1/analytics", "/venue/v1/summary", "/venue/v1/billing"]);
   });
 
   it("opens only the cafe being viewed when someone owns several", () => {

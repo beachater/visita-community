@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
-import { Check } from "lucide-react";
+import { Check, Gift } from "lucide-react";
 import { cn } from "@visita/ui/utils";
 import { supabase } from "@/lib/supabase";
+import { useCafeHasVouchers } from "@/lib/points/vouchers-on";
 import { rangeFor, type VenueStats } from "./analytics-data";
 import { OccupancyButtons } from "./OccupancyButtons";
 import { useVenue } from "./VenueLayout";
@@ -28,6 +29,7 @@ export function VenueDashboard() {
   const { venue } = useVenue();
   const [owners, setOwners] = useState<Owner[]>([]);
   const [week, setWeek] = useState<VenueStats["totals"] | null | undefined>(undefined);
+  const hasVouchers = useCafeHasVouchers(venue.id);
 
   useEffect(() => {
     let live = true;
@@ -46,8 +48,8 @@ export function VenueDashboard() {
 
   const tasks = [
     { label: "3D walkthrough", done: Boolean(venue.splat_url), doneText: "Scanned", todo: "Not scanned yet", to: null },
-    { label: "Opening hours", done: Boolean(venue.hours), doneText: "Listed", todo: "Add your hours", to: "listing" },
-    { label: "Menu", done: venue.menu.length > 0, doneText: `${venue.menu.length} items`, todo: "Add your menu", to: "listing" },
+    { label: "Opening hours", done: Boolean(venue.hours), doneText: "Listed", todo: "Add your hours", to: "listing?section=hours" },
+    { label: "Menu", done: venue.menu.length > 0, doneText: `${venue.menu.length} items`, todo: "Add your menu", to: "listing?section=menu" },
   ];
   const done = tasks.filter((t) => t.done).length;
   const stats = [
@@ -64,6 +66,18 @@ export function VenueDashboard() {
       </header>
 
       <OccupancyButtons venueId={venue.id} />
+
+      {hasVouchers && (
+        // Rewards live in the menu on phones; the cashier needs them in one tap.
+        <section aria-labelledby="rewards-h" className={cn(card, "flex flex-wrap items-center gap-3")}>
+          <span className="grid size-11 shrink-0 place-items-center rounded-full bg-accent text-primary" aria-hidden="true"><Gift className="size-5" /></span>
+          <div className="min-w-0 flex-1">
+            <h2 id="rewards-h" className="font-semibold">A visitor showing a reward code?</h2>
+            <p className="text-sm text-muted-foreground">Check it before you give the reward.</p>
+          </div>
+          <Link to="rewards?check=1" className="inline-flex h-11 w-full items-center justify-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 sm:w-auto">Check code</Link>
+        </section>
+      )}
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
         <section aria-labelledby="listing-h" className={cn(card, "grid content-start gap-3")}>
@@ -102,7 +116,10 @@ export function VenueDashboard() {
         <section aria-labelledby="week-h" className={cn(card, "grid content-start gap-3.5")}>
           <div className="flex items-center justify-between gap-3">
             <h2 id="week-h" className="font-display text-lg">This week</h2>
-            <Link to="analytics" className="text-sm font-semibold text-primary hover:underline">Analytics</Link>
+            <span className="flex gap-4">
+              <Link to="summary" className="inline-flex min-h-11 items-center text-sm font-semibold text-primary hover:underline">Monthly summary</Link>
+              <Link to="analytics" className="inline-flex min-h-11 items-center text-sm font-semibold text-primary hover:underline">Analytics</Link>
+            </span>
           </div>
           <dl className="grid grid-cols-3 gap-2.5">
             {stats.map((s) => (
