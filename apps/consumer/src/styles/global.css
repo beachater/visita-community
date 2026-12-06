@@ -300,3 +300,6 @@
 @media (min-width: 768px) {
   .visita-gmap { --gm-lift: var(--consent-corner-h, 0px); }
 }
+
+/* Walkthrough controls fade in just after the loader fades out (motion audit 2026-12-06). */
+.walk-controls-in > * { animation: fade-in 220ms var(--ease-out-soft) 120ms both; }

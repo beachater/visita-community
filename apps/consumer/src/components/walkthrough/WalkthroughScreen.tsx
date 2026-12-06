@@ -29,12 +29,14 @@ interface Props {
   onClose: () => void;
   /** Opened over the map: link the phone sheet to the cafe's own page. */
   fullPageHref?: string | null;
+  /** "closed" while it fades out before unmounting (usePresence). */
+  state?: "open" | "closed";
 }
 
 const glassButton =
   "glass-dark size-11 border-0 hover:text-glass-foreground hover:brightness-125";
 
-export function WalkthroughScreen({ cafe, definitions, profile, onClose, fullPageHref }: Props) {
+export function WalkthroughScreen({ cafe, definitions, profile, onClose, fullPageHref, state = "open" }: Props) {
   const saved = useStore($saved).includes(cafe.slug);
   const [infoOpen, setInfoOpen] = useState(() =>
     typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches && new URLSearchParams(window.location.search).get("walkthrough") === "1",
@@ -52,12 +54,11 @@ export function WalkthroughScreen({ cafe, definitions, profile, onClose, fullPag
   const goToStop = (index: number) => {
     const stop = stops[index];
     if (!stop || jumping) return;
+    // The viewer dips to navy and moves while covered; the buttons wait until it's back.
     setJumping(true);
-    jumpTimers.current.push(window.setTimeout(() => {
-      viewerRef.current?.goTo(stop.pose);
-      setStopIndex(index);
-    }, 120));
-    jumpTimers.current.push(window.setTimeout(() => setJumping(false), 300));
+    viewerRef.current?.dipTo(stop.pose);
+    setStopIndex(index);
+    jumpTimers.current.push(window.setTimeout(() => setJumping(false), 340));
   };
 
   const shareUrl = `${location.origin}/cafe/${cafe.slug}`;
@@ -115,7 +116,9 @@ export function WalkthroughScreen({ cafe, definitions, profile, onClose, fullPag
       aria-modal="true"
       aria-label={`Walkthrough of ${cafe.name}`}
       // --panel-w: the details panel's width (BEA-14: 440 px at 1280, 480 px from 1440).
-      className="fixed inset-0 z-50 bg-scan md:[--panel-w:22.5rem] lg:[--panel-w:25rem] xl:[--panel-w:27.5rem] min-[90rem]:[--panel-w:30rem]"
+      data-state={state}
+      // Fades in over the page and out on close (motion audit 2026-12-06); never scales the 3D canvas.
+      className="fixed inset-0 z-50 bg-scan duration-320 ease-out-soft data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:pointer-events-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:duration-240 data-[state=closed]:ease-in-soft data-[state=closed]:fill-mode-forwards md:[--panel-w:22.5rem] lg:[--panel-w:25rem] xl:[--panel-w:27.5rem] min-[90rem]:[--panel-w:30rem]"
       onKeyDown={(e) => {
         if (e.key === "Escape" && !infoOpen && !directions.isOpen) onClose();
       }}
@@ -123,7 +126,6 @@ export function WalkthroughScreen({ cafe, definitions, profile, onClose, fullPag
       <Toaster position="top-center" />
 
       <SplatViewer ref={viewerRef} cafeName={cafe.name} src={splatSrc(cafe.splatKey)} previewSrc={cafe.previewKey ? splatSrc(cafe.previewKey) : undefined} profile={profile} experience={cafe.scanExperience} />
-      {jumping && <div className="pointer-events-none absolute inset-0 z-10 bg-scan/80" aria-hidden="true" />}
       {stops.length > 0 && <nav aria-label="Cafe tour stops" className="absolute right-4 bottom-[calc(env(safe-area-inset-bottom,0px)+6.5rem)] z-20 flex items-center md:right-auto md:bottom-[max(5rem,env(safe-area-inset-bottom))] md:left-[calc(50%+var(--panel-w)/2+0.375rem)] md:-translate-x-1/2 gap-2 rounded-full border border-white/20 bg-[#042c53]/80 p-1 text-white shadow-lg backdrop-blur-md">
         <Button variant="ghost" size="icon-sm" className="text-white hover:text-white" aria-label="Previous stop" disabled={jumping || stopIndex <= 0} onClick={() => goToStop(stopIndex - 1)}><ChevronLeft /></Button>
         <span className="max-w-28 truncate text-center text-xs sm:max-w-48">{stopIndex < 0 ? "Explore or start tour" : `${stopIndex + 1}/${stops.length} · ${stops[stopIndex]?.label}`}</span>

@@ -35,6 +35,7 @@ import { HomeRail } from "./HomeRail";
 import { PinCard } from "./PinCard";
 import { SearchBar } from "./SearchBar";
 import { MenuAvatar } from "./MenuAvatar";
+import { useLatest, usePresence } from "@/lib/motion";
 import { VenuePin } from "./VenuePin";
 import { BASEMAP_KEY, setupMapLibre } from "./setup";
 
@@ -135,6 +136,7 @@ export function MapExplorer({ mode, title, lede }: Props) {
   }, [venues, here, savedSlugs, openNow]);
   const matches = useMemo(() => withDistance(sortVenues(visibleResult.shown, here), here), [visibleResult.shown, here]);
   const selectedVenue = venues.find((v) => v.slug === selected) ?? null;
+  const sheetVenue = useLatest(selectedVenue);
   const anySelected = Boolean(selectedVenue || selectedOther);
   const selectedDistance = selectedVenue ? (withDistance([selectedVenue], here)[0]?.distance ?? null) : null;
   useEffect(() => {
@@ -158,6 +160,10 @@ export function MapExplorer({ mode, title, lede }: Props) {
     const v = venues.find((x) => x.slug === walkthrough);
     return v ? toWalkthrough(v) : null;
   }, [venues, walkthrough]);
+  // The 3D screen fades out before it unmounts; the sign-in gate keeps its cafe while it slides away.
+  const shownWalkthrough = useLatest(walkthroughCafe);
+  const walkthroughShown = usePresence(Boolean(walkthroughCafe), 240);
+  const gateFor = useLatest(signInFor);
 
   // Which filters were on when a venue was opened (PRD 4.4 "which filters brought people in").
   const filtersRef = useRef(filters);
@@ -598,19 +604,20 @@ export function MapExplorer({ mode, title, lede }: Props) {
 
       {directions.sheet}
 
-      {selectedVenue && (
+      {/* Kept mounted with the last cafe so the sheets and the sign-in gate animate closed (motion audit 2026-12-06). */}
+      {sheetVenue && (
         <>
-          <WalkthroughReviews slug={selectedVenue.slug} cafeName={selectedVenue.name} open={reviewsOpen} onOpenChange={setReviewsOpen} />
-          <MenuSheet cafeName={selectedVenue.name} menu={selectedVenue.menu} open={menuOpen} onOpenChange={setMenuOpen} />
+          <WalkthroughReviews slug={sheetVenue.slug} cafeName={sheetVenue.name} open={reviewsOpen && Boolean(selectedVenue)} onOpenChange={setReviewsOpen} />
+          <MenuSheet cafeName={sheetVenue.name} menu={sheetVenue.menu} open={menuOpen && Boolean(selectedVenue)} onOpenChange={setMenuOpen} />
         </>
       )}
 
-      {signInFor && (
-        <SignInToStepInside open onOpenChange={(o) => !o && setSignInFor(null)} cafeName={signInFor.name} slug={signInFor.slug} />
+      {gateFor && (
+        <SignInToStepInside open={Boolean(signInFor)} onOpenChange={(o) => !o && setSignInFor(null)} cafeName={gateFor.name} slug={gateFor.slug} />
       )}
 
-      {walkthroughCafe && data && (
-        <WalkthroughScreen cafe={walkthroughCafe} definitions={data.definitions} profile={profile} onClose={closeWalkthrough} fullPageHref={`/cafe/${walkthroughCafe.slug}`} />
+      {walkthroughShown.mounted && shownWalkthrough && data && (
+        <WalkthroughScreen state={walkthroughShown.state} cafe={shownWalkthrough} definitions={data.definitions} profile={profile} onClose={closeWalkthrough} fullPageHref={`/cafe/${shownWalkthrough.slug}`} />
       )}
     </div>
   );
