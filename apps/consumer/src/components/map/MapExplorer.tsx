@@ -239,9 +239,10 @@ export function MapExplorer({ mode, title, lede }: Props) {
   // your picture, then the quick filters, as the first two rows of the cafe
   // sheet. The top of the screen is just the map and the Visita chip.
   const sheetChip = "inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-muted px-3.5 text-sm font-medium";
+  const [sheetSearching, setSheetSearching] = useState(false);
   const phoneHead = data && mode === "hero" && !railMode && (
     <>
-      <SearchBar venues={venues} onPick={select} home above after={<MenuAvatar />} />
+      <SearchBar venues={venues} onPick={select} home inline onOpenChange={setSheetSearching} after={<MenuAvatar />} />
       <div className="flex gap-2 overflow-x-auto [scrollbar-width:none]" aria-label="Quick cafe filters">
         <button type="button" className={cn(sheetChip, threeDOnly && "bg-foreground text-white")} aria-pressed={threeDOnly} onClick={toggleThreeD}>
           <Box className="size-4" aria-hidden="true" /> 3D only
@@ -275,6 +276,7 @@ export function MapExplorer({ mode, title, lede }: Props) {
       onToggleThreeD={toggleThreeD}
       selected={Boolean(selectedVenue || selectedOther || routeTo)}
       head={phoneHead}
+      searching={sheetSearching}
     />
   );
 

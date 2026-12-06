@@ -62,6 +62,14 @@
   /* Phone map (option D, approved 2026-12-06): only the Visita chip floats at
      the top; your picture and the menu sit beside search in the sheet. */
   .map-home-header .account-chip { display: none; }
+  /* With the sheet up, the zoom buttons step aside (pinch to zoom) and only
+     Locate stays above it; if the sheet fills most of the screen, the map
+     buttons hide until it's pulled down. */
+  :root[data-peek="open"] .map-home-controls > :has(button[aria-label="Zoom in"]) { display: none; }
+  :root[data-peek="full"] .map-home-controls { display: none !important; }
+  /* The map credit must stay readable: with the sheet that tall it moves to
+     the top-right corner, empty now that the account chip is in the sheet. */
+  :root[data-peek="full"] .map-home .maplibregl-ctrl-bottom-right { bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 0.75rem); }
   /* Phone home: the privacy notice lives inside the cafe sheet instead of a
      bar over it. If the sheet is closed (a cafe is selected), the bar shows. */
   body:has(.map-home-peek) #consent-banner { display: none; }
@@ -108,6 +116,16 @@
   background: var(--card);
   box-shadow: 0 -14px 34px -20px rgba(4, 44, 83, 0.55);
 }
+/* Searching from the phone sheet (option D): it grows to full height, like
+   Apple Maps, so the results sit under the field and above the keyboard. */
+.map-home-peek-search {
+  top: calc(env(safe-area-inset-top, 0px) + 0.5rem);
+  align-content: start;
+  overflow: hidden;
+}
+.map-home-peek-search [aria-label="Quick cafe filters"] { display: none; }
+:root[data-peek="search"] .map-home-header,
+:root[data-peek="search"] .map-home-controls { display: none !important; }
 .map-home-card {
   left: calc(var(--map-overlay-inset) + env(safe-area-inset-left, 0px));
   right: calc(var(--map-overlay-inset) + env(safe-area-inset-right, 0px));

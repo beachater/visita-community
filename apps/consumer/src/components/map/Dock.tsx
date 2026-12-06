@@ -41,9 +41,11 @@ interface Props {
   selected?: boolean;
   /** Phone home (option D, approved 2026-12-06): search and the quick filters as the sheet's first two rows. */
   head?: ReactNode;
+  /** Searching from the sheet: it grows to full height and shows only search and its results. */
+  searching?: boolean;
 }
 
-export function Dock({ scanned, topPicks, saved, matches, filters, filterOptions, onChangeFilters, showUnknown, onShowUnknown, hiddenForMissingData, activeFilters, onOpenFilters, onPick, home = false, openNow = false, onToggleOpenNow, threeDOnly = false, onToggleThreeD, selected = false, head }: Props) {
+export function Dock({ scanned, topPicks, saved, matches, filters, filterOptions, onChangeFilters, showUnknown, onShowUnknown, hiddenForMissingData, activeFilters, onOpenFilters, onPick, home = false, openNow = false, onToggleOpenNow, threeDOnly = false, onToggleThreeD, selected = false, head, searching = false }: Props) {
   const [panel, setPanel] = useState<Panel>(null);
   // Phone sheet, folded to a slim bar so the map gets the screen. Remembered
   // on this device; it can't fold while the privacy notice inside it waits
@@ -81,15 +83,24 @@ export function Dock({ scanned, topPicks, saved, matches, filters, filterOptions
     const el = peekRef.current;
     const root = document.documentElement;
     if (!el) return;
-    const sync = () => root.style.setProperty("--peek-h", `${el.offsetHeight}px`);
+    // How much room the map buttons have above the sheet (global.css): all of
+    // them, only Locate, or none when the sheet takes most of the screen.
+    const sync = () => {
+      root.style.setProperty("--peek-h", `${el.offsetHeight}px`);
+      const room = window.innerHeight - el.offsetHeight;
+      root.dataset.peek = searching ? "search" : folded ? "folded" : room < 170 ? "full" : "open";
+    };
     const observer = new ResizeObserver(sync);
     observer.observe(el);
+    window.addEventListener("resize", sync);
     sync();
     return () => {
       observer.disconnect();
+      window.removeEventListener("resize", sync);
       root.style.removeProperty("--peek-h");
+      delete root.dataset.peek;
     };
-  }, [selected, home, folded]);
+  }, [selected, home, folded, searching]);
   const pick = (v: MapVenue) => {
     setPanel(null);
     onPick(v);
@@ -101,7 +112,7 @@ export function Dock({ scanned, topPicks, saved, matches, filters, filterOptions
   if (home) return (
     <>
       {/* Phone peek: the cafes you can step inside, as cards. "See all" opens the full list. */}
-      {!selected && <section ref={peekRef} aria-label="Cafes" className="map-home-peek pointer-events-auto grid gap-3 md:hidden" {...swipe}>
+      {!selected && <section ref={peekRef} aria-label="Cafes" className={cn("map-home-peek pointer-events-auto grid gap-3 md:hidden", searching && "map-home-peek-search")} {...swipe}>
         {/* The handle folds and unfolds the sheet (tap or swipe); folding waits until the privacy notice is answered. */}
         <button
           type="button"
@@ -114,7 +125,7 @@ export function Dock({ scanned, topPicks, saved, matches, filters, filterOptions
           <span className="h-1.5 w-10 rounded-full bg-border" aria-hidden="true" />
         </button>
         {head && <div className="grid gap-2.5 px-3.5">{head}</div>}
-        {folded ? (head ? null : (
+        {searching ? null : folded ? (head ? null : (
           <button type="button" onClick={() => setFolded(false)} className="flex min-h-11 items-center justify-between gap-3 px-4.5 text-left">
             <span className="font-display text-lg">{scanned.length > 0 ? "Step inside before you go" : "Cafes in CDO"}</span>
             <span className="inline-flex items-center gap-1 text-sm font-semibold text-primary">{matches.length} cafes <ChevronUp className="size-4" aria-hidden="true" /></span>

@@ -22,15 +22,21 @@ interface Props {
   rail?: boolean;
   /** Results open under the surrounding bar (its full width), not just the field. */
   wide?: boolean;
-  /** Results open above the field (search near the bottom of the screen). */
-  above?: boolean;
+  /** Results sit in the page flow under the field (the phone sheet, which grows to full height while searching). */
+  inline?: boolean;
+  /** Told when the results open or close. */
+  onOpenChange?: (open: boolean) => void;
   /** Beside the field, e.g. your picture in the phone sheet. */
   after?: ReactNode;
 }
 
-export function SearchBar({ venues, onPick, home = false, rail = false, wide = false, above = false, after }: Props) {
+export function SearchBar({ venues, onPick, home = false, rail = false, wide = false, inline = false, after, onOpenChange }: Props) {
   const [query, setQuery] = useState("");
-  const [open, setOpen] = useState(false);
+  const [open, setOpenState] = useState(false);
+  const setOpen = (value: boolean) => {
+    setOpenState(value);
+    onOpenChange?.(value);
+  };
   const recentSlugs = useStore($recent);
   const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -102,11 +108,30 @@ export function SearchBar({ venues, onPick, home = false, rail = false, wide = f
           </button>
         )}
       </label>
-      {after}
+      {inline && open ? (
+        // Searching in the full-height sheet: Cancel takes its place beside the field, like Apple Maps.
+        <button
+          type="button"
+          className="shrink-0 px-1.5 text-sm font-semibold text-primary"
+          onClick={() => {
+            setQuery("");
+            setOpen(false);
+            inputRef.current?.blur();
+          }}
+        >
+          Cancel
+        </button>
+      ) : (
+        after
+      )}
       </div>
 
       {open && (list.length > 0 || !showingRecent) && (
-        <div id={listId} className={cn("surface-raised absolute inset-x-0 z-20 max-h-[50dvh] overflow-y-auto rounded-card px-4 py-2", above ? "bottom-[calc(100%+0.5rem)]" : wide ? "top-[calc(100%+0.5rem)]" : home || rail ? "top-[3.75rem]" : "top-14")}>
+        <div id={listId} className={cn(
+            "overflow-y-auto px-4 py-2",
+            inline ? "mt-2 max-h-[calc(100dvh-9rem)] rounded-[1.25rem] bg-muted/60" : "surface-raised absolute inset-x-0 z-20 max-h-[50dvh] rounded-card",
+            !inline && (wide ? "top-[calc(100%+0.5rem)]" : home || rail ? "top-[3.75rem]" : "top-14"),
+          )}>
           {showingRecent && <p className="px-1 pt-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">Recently viewed</p>}
           <VenueList venues={list} onPick={pick} empty={`No cafes on Visita match "${query.trim()}" yet.`} />
         </div>
