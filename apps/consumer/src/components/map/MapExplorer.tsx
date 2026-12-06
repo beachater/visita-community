@@ -242,8 +242,9 @@ export function MapExplorer({ mode, title, lede }: Props) {
   const [sheetSearching, setSheetSearching] = useState(false);
   const phoneHead = data && mode === "hero" && !railMode && (
     <>
-      <SearchBar venues={venues} onPick={select} home inline onOpenChange={setSheetSearching} after={<MenuAvatar />} />
-      <div className="flex gap-2 overflow-x-auto [scrollbar-width:none]" aria-label="Quick cafe filters">
+      {/* Search here honours the chips and filters, so they narrow the results as you type. */}
+      <SearchBar venues={visibleResult.shown} onPick={select} home inline onOpenChange={setSheetSearching} after={<MenuAvatar />} below={
+      <div className="mt-2.5 flex gap-2 overflow-x-auto [scrollbar-width:none]" aria-label="Quick cafe filters">
         <button type="button" className={cn(sheetChip, threeDOnly && "bg-foreground text-white")} aria-pressed={threeDOnly} onClick={toggleThreeD}>
           <Box className="size-4" aria-hidden="true" /> 3D only
         </button>
@@ -252,6 +253,7 @@ export function MapExplorer({ mode, title, lede }: Props) {
           <SlidersHorizontal className="size-4" aria-hidden="true" /> Filters{activeFilterCount(filters) > 0 && ` (${activeFilterCount(filters)})`}
         </button>
       </div>
+      } />
     </>
   );
   const browseDock = data && !railMode && (

@@ -124,7 +124,7 @@ export function Dock({ scanned, topPicks, saved, matches, filters, filterOptions
         >
           <span className="h-1.5 w-10 rounded-full bg-border" aria-hidden="true" />
         </button>
-        {head && <div className="grid gap-2.5 px-3.5">{head}</div>}
+        {head && <div className="grid min-w-0 gap-2.5 px-3.5">{head}</div>}
         {searching ? null : folded ? (head ? null : (
           <button type="button" onClick={() => setFolded(false)} className="flex min-h-11 items-center justify-between gap-3 px-4.5 text-left">
             <span className="font-display text-lg">{scanned.length > 0 ? "Step inside before you go" : "Cafes in CDO"}</span>

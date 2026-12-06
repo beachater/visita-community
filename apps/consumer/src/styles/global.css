@@ -123,7 +123,6 @@
   align-content: start;
   overflow: hidden;
 }
-.map-home-peek-search [aria-label="Quick cafe filters"] { display: none; }
 :root[data-peek="search"] .map-home-header,
 :root[data-peek="search"] .map-home-controls { display: none !important; }
 .map-home-card {

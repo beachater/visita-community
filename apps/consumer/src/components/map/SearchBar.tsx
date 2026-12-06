@@ -24,13 +24,15 @@ interface Props {
   wide?: boolean;
   /** Results sit in the page flow under the field (the phone sheet, which grows to full height while searching). */
   inline?: boolean;
+  /** Under the field, above the results (the phone sheet's quick filters). */
+  below?: ReactNode;
   /** Told when the results open or close. */
   onOpenChange?: (open: boolean) => void;
   /** Beside the field, e.g. your picture in the phone sheet. */
   after?: ReactNode;
 }
 
-export function SearchBar({ venues, onPick, home = false, rail = false, wide = false, inline = false, after, onOpenChange }: Props) {
+export function SearchBar({ venues, onPick, home = false, rail = false, wide = false, inline = false, after, below, onOpenChange }: Props) {
   const [query, setQuery] = useState("");
   const [open, setOpenState] = useState(false);
   const setOpen = (value: boolean) => {
@@ -78,7 +80,7 @@ export function SearchBar({ venues, onPick, home = false, rail = false, wide = f
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOpen(false);
       }}
     >
-      <div className="flex gap-2">
+      <div className="flex min-w-0 gap-2">
       <label className={cn("flex min-w-0 flex-1 items-center gap-2 focus-within:outline-2 focus-within:outline-ring", rail ? "h-13 rounded-full border bg-muted px-5" : home ? "surface-raised h-13 rounded-full px-4" : "surface-raised h-12 rounded-full px-4")}>
         <Search className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
         <span className="sr-only">Search cafes</span>
@@ -125,6 +127,7 @@ export function SearchBar({ venues, onPick, home = false, rail = false, wide = f
         after
       )}
       </div>
+      {below}
 
       {open && (list.length > 0 || !showingRecent) && (
         <div id={listId} className={cn(
