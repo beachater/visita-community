@@ -245,8 +245,10 @@
    pill grows to fit them instead of letting them spill out, with tighter
    links so it grows as little as possible. */
 @media (min-width: 768px) {
-  .map-home-header .header-brand:has(nav li:nth-child(5)) { width: max-content; min-width: var(--rail-w); gap: 1rem; }
-  .map-home-header .header-brand:has(nav li:nth-child(5)) nav a { padding-inline: 0.625rem; }
+  .map-home-header .header-brand:has(nav li:nth-child(5)) { width: max-content; min-width: var(--rail-w); gap: 1rem; padding-left: 1.5rem; }
+  /* Same link spacing on every page, so the header doesn't change size between the map and the rest. */
+  .header-brand:has(nav li:nth-child(5)) nav a { padding-inline: 0.625rem; }
+  .header-brand:has(nav li:nth-child(5)) { gap: 1rem; }
 }
 /* Signed out on a computer the account area is one button, so it floats on
    its own instead of sitting in a white bar. Phones keep the bar: it also
