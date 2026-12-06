@@ -55,6 +55,11 @@ interface Props {
   lede?: string;
 }
 
+/** The house ease-out curve (cubic-bezier .2,.8,.2,1) for MapLibre camera moves. */
+function easeOutSoft(t: number): number {
+  return 1 - (1 - t) ** 3.2;
+}
+
 export function MapExplorer({ mode, title, lede }: Props) {
   const [data, setData] = useState<VenuesPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -72,6 +77,7 @@ export function MapExplorer({ mode, title, lede }: Props) {
   const [threeDOnly, setThreeDOnly] = useState(false);
   const [cardHeight, setCardHeight] = useState(0);
   const cardRef = useRef<HTMLDivElement>(null);
+  const paddingRef = useRef({ top: 80, right: 24, bottom: 24, left: 24 });
   const [here, setHere] = useState<Coords | null>(null);
   const [demandPending, setDemandPending] = useState(false);
   const savedSlugs = useStore($saved);
@@ -137,6 +143,8 @@ export function MapExplorer({ mode, title, lede }: Props) {
   const matches = useMemo(() => withDistance(sortVenues(visibleResult.shown, here), here), [visibleResult.shown, here]);
   const selectedVenue = venues.find((v) => v.slug === selected) ?? null;
   const sheetVenue = useLatest(selectedVenue);
+  const cardVenue = useLatest(selectedVenue);
+  const pinCard = usePresence(Boolean(selectedVenue && !desktop && !routeTo), 160);
   const anySelected = Boolean(selectedVenue || selectedOther);
   const selectedDistance = selectedVenue ? (withDistance([selectedVenue], here)[0]?.distance ?? null) : null;
   useEffect(() => {
@@ -179,7 +187,8 @@ export function MapExplorer({ mode, title, lede }: Props) {
     setRouteTo(null);
     track("profile_view", v.id, withFilters());
     if (pinnable(v)) {
-      mapRef.current?.easeTo({ center: [v.lng, v.lat], duration: 400 });
+      // Land the pin clear of the card or panel (motion audit 2026-12-06); MapLibre skips the glide under reduced motion.
+      mapRef.current?.easeTo({ center: [v.lng, v.lat], padding: paddingRef.current, duration: 420, easing: easeOutSoft });
       googleRef.current?.panTo({ lat: v.lat, lng: v.lng });
     }
   }, []);
@@ -384,7 +393,8 @@ export function MapExplorer({ mode, title, lede }: Props) {
         // The home page's list column always covers the map's left edge; /explore's panel only when open.
         left: railMode ? 480 : mode === "full" && anySelected ? 520 : 24,
       }
-    : { top: 200, right: 24, bottom: (routeTo ? 240 : cardHeight) + 24, left: 24 };
+    : { top: 80, right: 24, bottom: (routeTo ? 240 : cardHeight) + 24, left: 24 };
+  paddingRef.current = mapPadding;
 
 
   return (
@@ -522,7 +532,7 @@ export function MapExplorer({ mode, title, lede }: Props) {
       >
         {routeTo && !desktop && (
           <div className="flex justify-center sm:justify-start">
-            <div className="w-full max-w-md">
+            <div className="w-full max-w-md animate-in fade-in-0 slide-in-from-bottom-4 duration-220 ease-out-soft">
               <RouteCard
                 name={routeTo.target.name}
                 mode={routeMode}
@@ -538,30 +548,35 @@ export function MapExplorer({ mode, title, lede }: Props) {
         )}
         {selectedOther && !desktop && !routeTo && (
           <div className="flex justify-center sm:justify-start">
-            <div className="w-full max-w-md">
+            <div key={selectedOther.id} className="w-full max-w-md animate-in fade-in-0 slide-in-from-bottom-4 duration-220 ease-out-soft">
               <OtherCafeCard key={selectedOther.id} cafe={selectedOther} distance={otherDistance} onClose={() => setSelectedOther(null)} onDirections={directionsToOther} onNotCafe={() => setSelectedOther(null)} variant="card" />
             </div>
           </div>
         )}
-        {selectedVenue && data && !desktop && !routeTo && (
+        {/* The card slides up as a pin is picked and fades out when closed (motion audit 2026-12-06). */}
+        {pinCard.mounted && cardVenue && data && (
           <div className="flex justify-center sm:justify-start">
-            <div className="w-full max-w-md">
+            <div
+              key={cardVenue.slug}
+              data-state={pinCard.state}
+              className="w-full max-w-md animate-in fade-in-0 slide-in-from-bottom-4 duration-220 ease-out-soft data-[state=closed]:pointer-events-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:slide-out-to-bottom-2 data-[state=closed]:duration-160 data-[state=closed]:ease-in-soft data-[state=closed]:fill-mode-forwards"
+            >
               <PinCard
-                venue={selectedVenue}
+                venue={cardVenue}
                 distance={selectedDistance}
                 onClose={() => setSelected(null)}
-                onWalkthrough={() => openWalkthrough(selectedVenue)}
+                onWalkthrough={() => openWalkthrough(cardVenue)}
                 onReviews={() => setReviewsOpen(true)}
                 onMenu={() => setMenuOpen(true)}
                 onDirections={() => {
-                  track("directions_tap", selectedVenue.id);
-                  void openDirections(selectedVenue);
+                  track("directions_tap", cardVenue.id);
+                  void openDirections(cardVenue);
                 }}
                 onDemand={() => {
-                  track("demand_tap", selectedVenue.id);
-                  void onDemand(selectedVenue.slug);
+                  track("demand_tap", cardVenue.id);
+                  void onDemand(cardVenue.slug);
                 }}
-                demanded={demandedSlugs.includes(selectedVenue.slug)}
+                demanded={demandedSlugs.includes(cardVenue.slug)}
                 demandPending={demandPending}
               />
             </div>

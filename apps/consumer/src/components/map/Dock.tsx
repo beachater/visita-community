@@ -112,7 +112,7 @@ export function Dock({ scanned, topPicks, saved, matches, filters, filterOptions
   if (home) return (
     <>
       {/* Phone peek: the cafes you can step inside, as cards. "See all" opens the full list. */}
-      {!selected && <section ref={peekRef} aria-label="Cafes" className={cn("map-home-peek pointer-events-auto grid gap-3 md:hidden", searching && "map-home-peek-search")} {...swipe}>
+      {!selected && <section ref={peekRef} aria-label="Cafes" className={cn("map-home-peek pointer-events-auto grid gap-3 md:hidden animate-in slide-in-from-bottom duration-320 ease-sheet", searching && "map-home-peek-search")} {...swipe}>
         {/* The handle folds and unfolds the sheet (tap or swipe); folding waits until the privacy notice is answered. */}
         <button
           type="button"

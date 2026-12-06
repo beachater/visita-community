@@ -48,6 +48,9 @@ function readCollapsed(): boolean {
   try { return localStorage.getItem(COLLAPSED_KEY) === "1"; } catch { return false; }
 }
 
+/** Where the list was scrolled, so going back from a cafe returns to the same place. */
+let listScroll = 0;
+
 export function HomeRail(props: Props) {
   const [collapsed, setCollapsedState] = useState(readCollapsed);
   const setCollapsed = (value: boolean) => {
@@ -71,7 +74,7 @@ export function HomeRail(props: Props) {
 
   if (collapsed) {
     return (
-      <div className={cn(card, "flex h-15 items-center gap-2 rounded-full pr-2 pl-1")}>
+      <div className={cn(card, "flex h-15 animate-in fade-in-0 items-center gap-2 rounded-full pr-2 pl-1 duration-220 ease-out-soft")}>
         <div className="min-w-0 flex-1 [&_label]:h-12 [&_label]:border-0 [&_label]:bg-transparent">{props.search(true)}</div>
         <button type="button" onClick={() => setCollapsed(false)} className="inline-flex h-11 shrink-0 items-center gap-2 rounded-full bg-foreground px-4 text-sm font-semibold text-white">
           <PanelLeftOpen className="size-4" aria-hidden="true" /> Show list · {props.total}
@@ -95,7 +98,8 @@ export function HomeRail(props: Props) {
           </button>
           <span className="ml-auto">{hide}</span>
         </div>
-        <div className="scroll-soft min-h-0 flex-1 overflow-y-auto overscroll-contain">{props.details}</div>
+        {/* Details slide in from the right; another cafe fades in (motion audit 2026-12-06). */}
+        <div key={props.selected ?? ""} className="scroll-soft min-h-0 flex-1 animate-in fade-in-0 slide-in-from-right-3 overflow-y-auto overscroll-contain duration-220 ease-out-soft">{props.details}</div>
       </aside>
     );
   }
@@ -141,7 +145,12 @@ export function HomeRail(props: Props) {
       </div>
 
       <div className="mx-5.5 h-px shrink-0 bg-accent" />
-      <div className="scroll-soft min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pt-3 pb-1">
+      {/* Back to the list: it slides in from the left where you left it. */}
+      <div
+        ref={(el) => { if (el && el.scrollTop !== listScroll) el.scrollTop = listScroll; }}
+        onScroll={(e) => { listScroll = e.currentTarget.scrollTop; }}
+        className="scroll-soft min-h-0 flex-1 animate-in fade-in-0 slide-in-from-left-3 overflow-y-auto overscroll-contain px-3 pt-3 pb-1 duration-220 ease-out-soft"
+      >
         {matches.length === 0 && <p className="px-3 py-6 text-center text-sm text-muted-foreground">No cafes match these filters. Try clearing one.</p>}
         {scanned.length > 0 && (
           <Group title={`${scanned.length} ${scanned.length === 1 ? "cafe" : "cafes"} you can step inside`}>
