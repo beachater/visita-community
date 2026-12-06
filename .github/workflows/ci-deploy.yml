@@ -108,6 +108,11 @@ jobs:
           PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
           # Unset until the board adds it; the app then keeps external directions.
           PUBLIC_GOOGLE_MAPS_EMBED_KEY: ${{ vars.GOOGLE_MAPS_EMBED_KEY }}
+          # Google Maps behind the admin switch (2026-12-05). The browser key is
+          # public by design, locked to our sites in Google Cloud. The server key
+          # is a Cloudflare Worker secret (GOOGLE_MAPS_SERVER_KEY), never built in.
+          PUBLIC_GOOGLE_MAPS_KEY: ${{ vars.GOOGLE_MAPS_BROWSER_KEY }}
+          PUBLIC_GOOGLE_MAPS_MAP_ID: ${{ vars.GOOGLE_MAPS_MAP_ID }}
           # The owner app, for "Claim your cafe" on /for-cafes.
           PUBLIC_OWNER_APP_URL: https://portal.visita.today
         run: pnpm --filter @visita/consumer build

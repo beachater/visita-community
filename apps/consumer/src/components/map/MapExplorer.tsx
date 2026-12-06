@@ -9,19 +9,25 @@ import { requestScan } from "@/lib/discovery/demand-client";
 import { activeFilterCount, activeFilterNames, applyFilters, EMPTY_FILTERS, filterOptions, type Filters } from "@/lib/discovery/filters";
 import { track } from "@/lib/analytics/track";
 import { sortVenues, withDistance } from "@/lib/discovery/sort";
-import type { Coords } from "@/lib/venue/distance";
+import { currentPosition, formatDistance, haversineMeters, type Coords } from "@/lib/venue/distance";
+import { defaultMode, fetchRoute, googleMapConfig, type OtherCafe, type RouteResult, type TravelMode } from "@/lib/discovery/google";
+import { DEFAULT_SETTINGS, loadPlatformSettings, type PlatformSettings } from "@/lib/settings/platform";
+import { googleMapsUrl } from "@/lib/venue/directions";
 import { $demanded, $saved } from "@/lib/visitor/stores";
 import { CDO_BOUNDS, CDO_CENTER, mapStyle } from "@/lib/discovery/map-style";
 import { pinnable, toWalkthrough, type MapVenue } from "@/lib/discovery/venues";
 import { getDeviceProfile } from "@/lib/splat/device";
 import { splatSrc } from "@/lib/splat/source";
 import { isOpenAt } from "@/lib/venue/hours";
-import { useDirections } from "../directions/useDirections";
+import { useDirections, type DirectionsTarget } from "../directions/useDirections";
 import { WalkthroughReviews } from "../reviews/WalkthroughReviews";
 import { MenuSheet } from "../venue/MenuSheet";
 import { WalkthroughScreen } from "../walkthrough/WalkthroughScreen";
 import { SignInToStepInside, isSignedIn } from "../walkthrough/SignInToStepInside";
 import { DetailsPanel } from "./DetailsPanel";
+import { GoogleMapView, type GoogleMapHandle } from "./GoogleMapView";
+import { OtherCafeCard } from "./OtherCafeCard";
+import { RouteCard } from "./RouteCard";
 import { Dock } from "./Dock";
 import { Box, SlidersHorizontal } from "lucide-react";
 import { FilterPanel, FilterSheet } from "./FilterSheet";
@@ -74,6 +80,27 @@ export function MapExplorer({ mode, title, lede }: Props) {
   const [menuOpen, setMenuOpen] = useState(false);
   const demandedSlugs = useStore($demanded);
 
+  // Google Maps behind the admin switch (approved 2026-12-05). The map waits
+  // for the settings so it never loads one map and then swaps to the other.
+  const [settings, setSettings] = useState<PlatformSettings | null>(null);
+  useEffect(() => {
+    let live = true;
+    void loadPlatformSettings().then((s) => live && setSettings(s), () => live && setSettings(DEFAULT_SETTINGS));
+    return () => {
+      live = false;
+    };
+  }, []);
+  const googleConfig = useMemo(googleMapConfig, []);
+  const useGoogle = Boolean(settings?.googleMaps && googleConfig);
+  const googleRef = useRef<GoogleMapHandle>(null);
+  const [selectedOther, setSelectedOther] = useState<OtherCafe | null>(null);
+
+  // Directions drawn on the Google map, when "Directions on the map" is on.
+  const [routeTo, setRouteTo] = useState<{ target: DirectionsTarget; from: Coords; to: Coords } | null>(null);
+  const [routeMode, setRouteMode] = useState<TravelMode>("walk");
+  const [route, setRoute] = useState<RouteResult | null>(null);
+  const [routeFailed, setRouteFailed] = useState(false);
+
   useEffect(() => {
     const ctrl = new AbortController();
     fetchVenues(ctrl.signal)
@@ -107,16 +134,17 @@ export function MapExplorer({ mode, title, lede }: Props) {
   }, [venues, here, savedSlugs, openNow]);
   const matches = useMemo(() => withDistance(sortVenues(visibleResult.shown, here), here), [visibleResult.shown, here]);
   const selectedVenue = venues.find((v) => v.slug === selected) ?? null;
+  const anySelected = Boolean(selectedVenue || selectedOther);
   const selectedDistance = selectedVenue ? (withDistance([selectedVenue], here)[0]?.distance ?? null) : null;
   useEffect(() => {
-    if (mode !== "hero" || !selectedVenue || !cardRef.current) return;
+    if (mode !== "hero" || !(selectedVenue || selectedOther || routeTo) || !cardRef.current) return;
     const card = cardRef.current;
     const measure = () => setCardHeight(card.getBoundingClientRect().height);
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(card);
     return () => observer.disconnect();
-  }, [mode, selectedVenue?.slug]);
+  }, [mode, selectedVenue?.slug, selectedOther?.id, routeTo]);
 
   const onDemand = async (slug: string) => {
     setDemandPending(true);
@@ -140,9 +168,61 @@ export function MapExplorer({ mode, title, lede }: Props) {
 
   const select = useCallback((v: MapVenue) => {
     setSelected(v.slug);
+    setSelectedOther(null);
+    setRouteTo(null);
     track("profile_view", v.id, withFilters());
-    if (pinnable(v)) mapRef.current?.easeTo({ center: [v.lng, v.lat], duration: 400 });
+    if (pinnable(v)) {
+      mapRef.current?.easeTo({ center: [v.lng, v.lat], duration: 400 });
+      googleRef.current?.panTo({ lat: v.lat, lng: v.lng });
+    }
   }, []);
+  const selectOther = useCallback((o: OtherCafe) => {
+    setSelectedOther(o);
+    setSelected(null);
+    setRouteTo(null);
+    googleRef.current?.panTo(o);
+  }, []);
+  const closeAll = useCallback(() => {
+    setSelected(null);
+    setSelectedOther(null);
+  }, []);
+
+  // "Get directions": drawn on the Google map when both switches allow it,
+  // otherwise the usual hand-off (or the embedded route) from useDirections.
+  const openDirections = async (target: DirectionsTarget) => {
+    if (!useGoogle || !settings?.inAppDirections || target.lat === null || target.lng === null) return directions.open(target);
+    const to = { lat: target.lat, lng: target.lng };
+    let from = here;
+    if (!from) {
+      try {
+        from = await currentPosition();
+        setHere(from);
+      } catch {
+        return directions.open(target); // No location: Google Maps asks for it instead.
+      }
+    }
+    setRouteMode(defaultMode(haversineMeters(from, to)));
+    setRouteTo({ target, from, to });
+  };
+  useEffect(() => {
+    if (!routeTo) {
+      setRoute(null);
+      return;
+    }
+    const ctrl = new AbortController();
+    setRoute(null);
+    setRouteFailed(false);
+    fetchRoute(routeTo.from, routeTo.to, routeMode, ctrl.signal).then(
+      (r) => {
+        setRoute(r);
+        googleRef.current?.fitPath(r.path);
+      },
+      (e: unknown) => {
+        if ((e as DOMException)?.name !== "AbortError") setRouteFailed(true);
+      },
+    );
+    return () => ctrl.abort();
+  }, [routeTo, routeMode]);
 
   // ?cafe=<slug> opens that cafe, e.g. back from signing in on its panel.
   useEffect(() => {
@@ -174,7 +254,7 @@ export function MapExplorer({ mode, title, lede }: Props) {
       onToggleOpenNow={toggleOpenNow}
       threeDOnly={threeDOnly}
       onToggleThreeD={toggleThreeD}
-      selected={Boolean(selectedVenue)}
+      selected={Boolean(selectedVenue || selectedOther || routeTo)}
     />
   );
 
@@ -182,13 +262,13 @@ export function MapExplorer({ mode, title, lede }: Props) {
   // so tapping one doesn't reach this handler.
   const attachMap = useCallback((map: MapRef | null) => {
     mapRef.current = map;
-    map?.on("click", () => setSelected(null));
+    map?.on("click", closeAll);
     // ?debug exposes the map and its errors in the console for troubleshooting.
     if (map && new URLSearchParams(location.search).has("debug")) {
       (window as unknown as { visitaMap?: MapRef }).visitaMap = map;
       map.on("error", (e) => console.error("[visita-map]", e.error?.message ?? e));
     }
-  }, []);
+  }, [closeAll]);
 
   // The walkthrough is a history entry at /cafe/<slug>; Back closes it.
   const openWalkthrough = (v: MapVenue) => {
@@ -239,7 +319,7 @@ export function MapExplorer({ mode, title, lede }: Props) {
       onWalkthrough={() => openWalkthrough(selectedVenue)}
       onDirections={() => {
         track("directions_tap", selectedVenue.id);
-        directions.open(selectedVenue);
+        void openDirections(selectedVenue);
       }}
       onDemand={() => {
         track("demand_tap", selectedVenue.id);
@@ -252,6 +332,30 @@ export function MapExplorer({ mode, title, lede }: Props) {
     />
   );
 
+  const otherDistance = selectedOther && here ? formatDistance(haversineMeters(here, selectedOther)) : null;
+  const directionsToOther = (d: { name: string; address: string | null; lat: number | null; lng: number | null; id: string }) =>
+    void openDirections({ name: d.name, address: d.address, city: "Cagayan de Oro", lat: d.lat, lng: d.lng, googlePlaceId: d.id });
+  const otherPanel = selectedOther && desktop && (
+    <aside
+      aria-label="Cafe not on Visita yet"
+      className={railMode ? "text-card-foreground" : "surface-raised scroll-soft pointer-events-auto max-h-full min-h-0 w-[var(--panel-w)] overflow-y-auto overscroll-contain rounded-card"}
+    >
+      <OtherCafeCard key={selectedOther.id} cafe={selectedOther} distance={otherDistance} onClose={() => setSelectedOther(null)} onDirections={directionsToOther} onNotCafe={() => setSelectedOther(null)} variant="panel" />
+    </aside>
+  );
+  const sidePanel = detailsPanel || otherPanel;
+
+  // Room the panels take over the Google map, so panning and routes stay in view.
+  const mapPadding = desktop
+    ? {
+        top: 96,
+        right: 72,
+        bottom: routeTo ? 230 : 48,
+        // The home page's list column always covers the map's left edge; /explore's panel only when open.
+        left: railMode ? 480 : mode === "full" && anySelected ? 520 : 24,
+      }
+    : { top: 200, right: 24, bottom: (routeTo ? 240 : cardHeight) + 24, left: 24 };
+
   const quickChip = "surface-raised pointer-events-auto inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium";
   const quickChipOn = "bg-foreground! text-white";
 
@@ -260,15 +364,16 @@ export function MapExplorer({ mode, title, lede }: Props) {
       className={cn(
         "relative h-dvh w-full overflow-hidden bg-muted md:[--panel-w:22.5rem] lg:[--panel-w:25rem] xl:[--panel-w:27.5rem] min-[90rem]:[--panel-w:30rem]",
         mode === "hero" && "map-home",
-        mode === "hero" && selectedVenue && "map-home-selected",
+        mode === "hero" && (anySelected || routeTo) && "map-home-selected",
       )}
       style={{ "--map-card-h": `${cardHeight}px` } as CSSProperties}
     >
       {railMode && data && (
         <HomeRail
           search={(wide) => <SearchBar venues={venues} onPick={select} rail wide={wide} />}
-          details={detailsPanel}
-          onBack={() => setSelected(null)}
+          details={sidePanel}
+          showOtherCafes={useGoogle && Boolean(settings?.otherCafes)}
+          onBack={closeAll}
           matches={matches}
           total={venues.length}
           selected={selected}
@@ -286,33 +391,76 @@ export function MapExplorer({ mode, title, lede }: Props) {
       )}
       <div className="relative h-full min-w-0 overflow-hidden">
       <Toaster position="top-center" />
-      <Map
-        ref={attachMap}
-        theme="light"
-        styles={{ light: style, dark: style }}
-        center={CDO_CENTER}
-        zoom={13}
-        minZoom={11}
-        maxZoom={18}
-        pitch={30}
-        maxBounds={CDO_BOUNDS}
-        loading={!data && !error}
-      >
-        <MapControls
-          position={mode === "hero" ? "bottom-right" : "top-right"}
-          showZoom
-          showLocate
-          className={mode === "hero" ? cn("map-home-controls", selectedVenue && "map-home-controls-selected") : "mt-16"}
-          onLocate={({ latitude, longitude }) => setHere({ lat: latitude, lng: longitude })}
+      {settings && (useGoogle && googleConfig ? (
+        <GoogleMapView
+          apiKey={googleConfig.apiKey}
+          mapId={googleConfig.mapId}
+          handle={googleRef}
+          pins={pins}
+          selected={selected}
+          onSelect={select}
+          othersClickable={settings.otherCafes}
+          selectedOther={selectedOther}
+          onSelectPlace={(o) => {
+            // Google's icon for a cafe that's on Visita opens the Visita card.
+            const venue = venues.find((v) => v.googlePlaceId === o.id);
+            if (venue) select(venue);
+            else selectOther(o);
+          }}
+          onMapClick={closeAll}
+          onLocate={setHere}
+          here={routeTo ? routeTo.from : here}
+          route={route?.path ?? null}
+          padding={mapPadding}
+          controlsPosition={mode === "hero" ? "bottom-right" : "top-right"}
+          controlsClassName={mode === "hero" ? cn("map-home-controls", (anySelected || routeTo) && "map-home-controls-selected") : "mt-16"}
         />
-        {pins.map((v) => (
-          <MapMarker key={v.slug} longitude={v.lng} latitude={v.lat} anchor="bottom">
-            <MarkerContent>
-              <VenuePin name={v.name} scanned={v.scanned} selected={v.slug === selected} onSelect={() => select(v)} />
-            </MarkerContent>
-          </MapMarker>
-        ))}
-      </Map>
+      ) : (
+        <Map
+          ref={attachMap}
+          theme="light"
+          styles={{ light: style, dark: style }}
+          center={CDO_CENTER}
+          zoom={13}
+          minZoom={11}
+          maxZoom={18}
+          pitch={30}
+          maxBounds={CDO_BOUNDS}
+          loading={!data && !error}
+        >
+          <MapControls
+            position={mode === "hero" ? "bottom-right" : "top-right"}
+            showZoom
+            showLocate
+            className={mode === "hero" ? cn("map-home-controls", (anySelected || routeTo) && "map-home-controls-selected") : "mt-16"}
+            onLocate={({ latitude, longitude }) => setHere({ lat: latitude, lng: longitude })}
+          />
+          {pins.map((v) => (
+            <MapMarker key={v.slug} longitude={v.lng} latitude={v.lat} anchor="bottom">
+              <MarkerContent>
+                <VenuePin name={v.name} scanned={v.scanned} selected={v.slug === selected} onSelect={() => select(v)} />
+              </MarkerContent>
+            </MapMarker>
+          ))}
+        </Map>
+      ))}
+      {routeTo && desktop && (
+        <div
+          className="pointer-events-none absolute bottom-4 z-20 w-[22rem] -translate-x-1/2"
+          style={{ left: railMode ? "calc(50% + 14rem)" : "50%", marginBottom: "var(--consent-corner-h, 0px)" }}
+        >
+          <RouteCard
+            name={routeTo.target.name}
+            mode={routeMode}
+            route={route}
+            loading={!route && !routeFailed}
+            failed={routeFailed}
+            onMode={setRouteMode}
+            onClose={() => setRouteTo(null)}
+            googleMapsHref={googleMapsUrl(routeTo.target, routeMode)}
+          />
+        </div>
+      )}
 
       {error && (
         <p role="alert" className={cn("surface-raised absolute inset-x-3 z-20 rounded-card px-5 py-3 text-sm", mode === "hero" ? "top-40 sm:top-24" : "top-3")}>
@@ -342,9 +490,9 @@ export function MapExplorer({ mode, title, lede }: Props) {
       </div>}
 
       {/* /explore keeps search on the right, so the panel has the left to itself. */}
-      {mode === "full" && detailsPanel && (
+      {mode === "full" && sidePanel && (
         <div className="pointer-events-none absolute left-3 z-20 flex flex-col" style={{ top: "calc(max(0.75rem, env(safe-area-inset-top)) + 3.75rem)", bottom: "calc(0.75rem + var(--consent-h, 0px))" }}>
-          {detailsPanel}
+          {sidePanel}
         </div>
       )}
 
@@ -354,7 +502,30 @@ export function MapExplorer({ mode, title, lede }: Props) {
         className={cn("pointer-events-none absolute z-10 grid gap-2", mode === "hero" ? "map-home-card" : "inset-x-3")}
         style={{ bottom: "calc(0.75rem + var(--consent-h, 0px))", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
       >
-        {selectedVenue && data && !desktop && (
+        {routeTo && !desktop && (
+          <div className="flex justify-center sm:justify-start">
+            <div className="w-full max-w-md">
+              <RouteCard
+                name={routeTo.target.name}
+                mode={routeMode}
+                route={route}
+                loading={!route && !routeFailed}
+                failed={routeFailed}
+                onMode={setRouteMode}
+                onClose={() => setRouteTo(null)}
+                googleMapsHref={googleMapsUrl(routeTo.target, routeMode)}
+              />
+            </div>
+          </div>
+        )}
+        {selectedOther && !desktop && !routeTo && (
+          <div className="flex justify-center sm:justify-start">
+            <div className="w-full max-w-md">
+              <OtherCafeCard key={selectedOther.id} cafe={selectedOther} distance={otherDistance} onClose={() => setSelectedOther(null)} onDirections={directionsToOther} onNotCafe={() => setSelectedOther(null)} variant="card" />
+            </div>
+          </div>
+        )}
+        {selectedVenue && data && !desktop && !routeTo && (
           <div className="flex justify-center sm:justify-start">
             <div className="w-full max-w-md">
               <PinCard
@@ -366,7 +537,7 @@ export function MapExplorer({ mode, title, lede }: Props) {
                 onMenu={() => setMenuOpen(true)}
                 onDirections={() => {
                   track("directions_tap", selectedVenue.id);
-                  directions.open(selectedVenue);
+                  void openDirections(selectedVenue);
                 }}
                 onDemand={() => {
                   track("demand_tap", selectedVenue.id);

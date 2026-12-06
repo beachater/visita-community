@@ -456,19 +456,25 @@ export type Database = {
       platform_settings: {
         Row: {
           id: boolean
+          google_maps: boolean
           in_app_directions: boolean
+          other_cafes: boolean
           updated_at: string
           updated_by: string | null
         }
         Insert: {
           id?: boolean
+          google_maps?: boolean
           in_app_directions?: boolean
+          other_cafes?: boolean
           updated_at?: string
           updated_by?: string | null
         }
         Update: {
           id?: boolean
+          google_maps?: boolean
           in_app_directions?: boolean
+          other_cafes?: boolean
           updated_at?: string
           updated_by?: string | null
         }

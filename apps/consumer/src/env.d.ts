@@ -7,6 +7,10 @@ interface ImportMetaEnv {
   readonly PUBLIC_ASSETS_BASE_URL?: string;
   /** Google Maps Embed API key. Unset = no in-app directions, even with the admin setting on. */
   readonly PUBLIC_GOOGLE_MAPS_EMBED_KEY?: string;
+  /** Google Maps browser key (Maps JavaScript + Embed, locked to our sites). Unset = today's map only. */
+  readonly PUBLIC_GOOGLE_MAPS_KEY?: string;
+  /** Google Maps Map ID; its cloud style hides Google's own shop and cafe icons. */
+  readonly PUBLIC_GOOGLE_MAPS_MAP_ID?: string;
   /** The owner and admin app, for "Claim your cafe". Empty = /contact. */
   readonly PUBLIC_OWNER_APP_URL?: string;
 }
@@ -16,6 +20,8 @@ interface ImportMetaEnv {
 declare namespace Cloudflare {
   interface Env {
     SUPABASE_SECRET_KEY: string;
+    /** Places API (New) + Routes API. Unset = no other cafes and no drawn routes. */
+    GOOGLE_MAPS_SERVER_KEY?: string;
   }
 }
 

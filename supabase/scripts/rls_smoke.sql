@@ -846,6 +846,9 @@ do $$ begin
 end $$;
 select pg_temp.pass('admins change platform settings');
 select pg_temp.expect_error($q$update public.platform_settings set updated_by = null$q$, 'only the flag columns are writable');
+update public.platform_settings set google_maps = true, other_cafes = true;
+do $$ begin assert (select google_maps and other_cafes from public.platform_settings), 'admin could not turn the Google map switches on'; end $$;
+select pg_temp.pass('admins change the Google map switches');
 reset role;
 
 rollback;
