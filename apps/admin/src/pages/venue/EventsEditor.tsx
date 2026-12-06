@@ -5,6 +5,7 @@ import { Button } from "@visita/ui/button";
 import { Input } from "@visita/ui/input";
 import { Label } from "@visita/ui/label";
 import { Textarea } from "@visita/ui/textarea";
+import { PHONE_ICON_SM, PHONE_SM } from "@/components/touch";
 import { setEventPhoto } from "@/lib/api";
 import { CONSUMER_URL, supabase } from "@/lib/supabase";
 import { eventWhen, isoToManilaInput, manilaInputToIso } from "./event-time";
@@ -44,6 +45,14 @@ function EventForm({ draft, onClose, onSaved }: { draft: Draft; onClose: () => v
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!photo) return setPhotoUrl(null);
+    const url = URL.createObjectURL(photo);
+    setPhotoUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [photo]);
 
   const save = async () => {
     const starts = manilaInputToIso(d.starts);
@@ -95,10 +104,20 @@ function EventForm({ draft, onClose, onSaved }: { draft: Draft; onClose: () => v
         </div>
       </div>
       <p className="text-xs text-muted-foreground">Times are Philippine time.</p>
-      <div className="flex items-center gap-2">
-        <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()}>
-          <ImagePlus /> {photo ? photo.name : "Add a photo (optional)"}
-        </Button>
+      <div className="flex min-w-0 flex-wrap items-center gap-3">
+        {photo && photoUrl ? (
+          <>
+            <img src={photoUrl} alt="" className="size-14 shrink-0 rounded-lg object-cover" />
+            <span className="text-sm font-medium">Photo added</span>
+            <Button variant="ghost" size="sm" className={PHONE_SM} onClick={() => fileRef.current?.click()}>
+              Change photo
+            </Button>
+          </>
+        ) : (
+          <Button variant="outline" onClick={() => fileRef.current?.click()}>
+            <ImagePlus /> Add a photo (optional)
+          </Button>
+        )}
         <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/heic" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} />
       </div>
       {error && (
@@ -122,6 +141,7 @@ export function EventsEditor() {
   const { venue } = useVenue();
   const [events, setEvents] = useState<EventRow[] | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [confirming, setConfirming] = useState<string | null>(null);
   const now = new Date();
 
   const load = useCallback(async () => {
@@ -182,22 +202,36 @@ export function EventsEditor() {
                   {e.description && <p className="mt-1 line-clamp-2 text-sm">{e.description}</p>}
                 </div>
               </div>
-              <div className="flex gap-1">
-                {when !== "past" && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() =>
-                      setDraft({ id: e.id, title: e.title, description: e.description ?? "", starts: isoToManilaInput(e.starts_at), ends: isoToManilaInput(e.ends_at) })
-                    }
-                  >
-                    Edit
+              {confirming === e.id ? (
+                // Deleting can't be undone (the photo goes too), so ask once.
+                <div className="flex flex-wrap items-center gap-2" role="group" aria-label={`Delete ${e.title}?`}>
+                  <span className="text-sm font-medium">Delete this event?</span>
+                  <Button variant="destructive" size="sm" className={PHONE_SM} onClick={() => { setConfirming(null); void remove(e); }}>
+                    Delete
                   </Button>
-                )}
-                <Button variant="ghost" size="icon-sm" aria-label={`Delete ${e.title}`} onClick={() => void remove(e)}>
-                  <Trash2 />
-                </Button>
-              </div>
+                  <Button variant="ghost" size="sm" className={PHONE_SM} onClick={() => setConfirming(null)}>
+                    Keep it
+                  </Button>
+                </div>
+              ) : (
+                <div className="flex gap-1">
+                  {when !== "past" && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className={PHONE_SM}
+                      onClick={() =>
+                        setDraft({ id: e.id, title: e.title, description: e.description ?? "", starts: isoToManilaInput(e.starts_at), ends: isoToManilaInput(e.ends_at) })
+                      }
+                    >
+                      Edit
+                    </Button>
+                  )}
+                  <Button variant="ghost" size="icon-sm" className={PHONE_ICON_SM} aria-label={`Delete ${e.title}`} onClick={() => setConfirming(e.id)}>
+                    <Trash2 />
+                  </Button>
+                </div>
+              )}
             </li>
           );
         })}

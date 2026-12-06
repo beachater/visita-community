@@ -1499,6 +1499,10 @@ export type Database = {
       }
       validate_venue_hours: { Args: { p_hours: Json }; Returns: undefined }
       validate_venue_menu: { Args: { p_menu: Json }; Returns: undefined }
+      venue_monthly_summary: {
+        Args: { p_month: string; p_venue_id: string }
+        Returns: Json
+      }
       venue_owner_names: {
         Args: { p_venue_id: string }
         Returns: {

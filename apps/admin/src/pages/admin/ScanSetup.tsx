@@ -9,7 +9,7 @@ import { Input } from "@visita/ui/input";
 import { Label } from "@visita/ui/label";
 import { CONSUMER_URL, supabase } from "@/lib/supabase";
 import { ScanPreview, type ScanPreviewHandle } from "./ScanPreview";
-import { useWalkEditor, WalkInspector, WalkToolbar, WalkViewBar } from "./walk-editor";
+import { UseAComputerNotice, useWalkEditor, useWideScreen, WalkInspector, WalkToolbar, WalkViewBar } from "./walk-editor";
 
 export interface ScanDraft {
   id: string;
@@ -130,6 +130,7 @@ export function ScanSetup({ scan, onPublished, onCancel }: { scan: ScanDraft; on
   const src = `${CONSUMER_URL}/assets/${scan.splat_key}`;
   const editor = useWalkEditor({ experience, update, viewer, current, active: step === 2 });
   const drawing = step === 2;
+  const wide = useWideScreen();
   const testBoundary = drawing && editor.tool === "test";
   useEffect(() => {
     if (!expanded) return;
@@ -142,7 +143,7 @@ export function ScanSetup({ scan, onPublished, onCancel }: { scan: ScanDraft; on
   return <section className={expanded ? "fixed inset-0 z-50 grid min-w-0 content-start gap-4 overflow-y-auto bg-background p-4" : "grid min-w-0 gap-4"} aria-labelledby="setup-h">
     <header className="flex flex-wrap items-start justify-between gap-3">
       <div><h3 id="setup-h" className="text-xl font-semibold">{editingPublished ? hasSavedSetup ? "Edit published" : "Set up existing" : "Set up"} scan v{scan.version}</h3><p className="text-sm text-muted-foreground">{editingPublished ? "Adjust the walkthrough for this scan. Visitors keep seeing the current setup until you save." : "Prepare the entrance, safe walking area, and optional guided stops before this scan goes live."}</p></div>
-      <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => setExpanded(!expanded)}>{expanded ? <><Minimize2 /> Exit full screen</> : <><Maximize2 /> Full screen</>}</Button>
+      <div className="hidden flex-wrap gap-2 lg:flex"><Button variant="outline" onClick={() => setExpanded(!expanded)}>{expanded ? <><Minimize2 /> Exit full screen</> : <><Maximize2 /> Full screen</>}</Button>
       <Dialog><DialogTrigger asChild><Button variant="outline"><CircleHelp /> How to set up a scan</Button></DialogTrigger>
         <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-2xl"><DialogHeader><DialogTitle>Walkthrough setup guide</DialogTitle><DialogDescription>Use the large preview as if you were walking through the cafe. Your changes stay in a draft until you publish.</DialogDescription></DialogHeader>
           <ol className="grid gap-3 text-sm leading-relaxed">
@@ -154,7 +155,7 @@ export function ScanSetup({ scan, onPublished, onCancel }: { scan: ScanDraft; on
           </ol>
         </DialogContent></Dialog></div>
     </header>
-    <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(22rem,27rem)] xl:items-start">
+    {!wide ? <UseAComputerNotice /> : <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(22rem,27rem)] xl:items-start">
     <div className={`grid min-w-0 gap-3 xl:sticky xl:top-4 ${tall} xl:min-h-[28rem] xl:grid-rows-[minmax(0,1fr)_auto]`}>
       <div className="relative min-h-0">
         <ScanPreview key={scan.id} ref={viewer} src={src} rotation={experience.rotation} scene={editor.scene} testBoundary={testBoundary} onPose={setCurrent} onReady={() => setPreviewReady(true)}
@@ -211,6 +212,6 @@ export function ScanSetup({ scan, onPublished, onCancel }: { scan: ScanDraft; on
         <div className="flex flex-wrap items-center gap-2">{editingPublished ? <><Button disabled={busy || !dirty || !previewReady} onClick={() => void savePublished()}>{busy ? "Saving…" : "Save live changes"}</Button>{onCancel && <Button variant="outline" disabled={busy} onClick={onCancel}>Cancel editing</Button>}</> : <><Button variant="outline" disabled={busy || !dirty} onClick={() => void saveDraft()}>{busy ? "Working…" : "Save draft"}</Button><Button disabled={busy || !previewReady} onClick={() => void publish()}>Publish scan</Button></>}<span className="text-xs text-muted-foreground">{dirty ? "Unsaved changes" : editingPublished ? hasSavedSetup ? "Live setup loaded" : "Existing scan loaded" : "Draft saved"}</span></div>
       </footer>
     </div>
-    </div>
+    </div>}
   </section>;
 }

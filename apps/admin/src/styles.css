@@ -10,3 +10,19 @@ body {
   color: var(--foreground);
   font-family: var(--font-sans);
 }
+
+/* "Save as PDF" (window.print) on the monthly summary: a white page, colours
+   kept, and the app's chrome hidden with print:hidden where it's drawn. */
+@media print {
+  @page {
+    margin: 14mm;
+  }
+  body {
+    background: #fff;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  [data-sonner-toaster] {
+    display: none;
+  }
+}

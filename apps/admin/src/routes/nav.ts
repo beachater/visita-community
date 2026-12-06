@@ -8,7 +8,7 @@ import type { ClaimSummary } from "./home";
 export type NavIcon =
   | "cafe" | "overview" | "listing" | "events" | "reviews" | "analytics" | "billing"
   | "claims" | "claim" | "approvals" | "venues" | "demand" | "amenities" | "catalog" | "reports" | "moderation" | "settings"
-  | "points" | "vouchers" | "rewards" | "blog";
+  | "points" | "vouchers" | "rewards" | "blog" | "summary";
 
 export interface NavItem {
   to: string;
@@ -37,6 +37,7 @@ export const venuePages = (base: string): NavItem[] => [
   { to: `${base}/events`, label: "Events", icon: "events" },
   { to: `${base}/reviews`, label: "Reviews", icon: "reviews" },
   { to: `${base}/analytics`, label: "Analytics", icon: "analytics" },
+  { to: `${base}/summary`, label: "Monthly summary", icon: "summary" },
   { to: `${base}/billing`, label: "Billing", icon: "billing" },
 ];
 

@@ -83,7 +83,7 @@ export function VenueLayout() {
       <div className="grid gap-6">
         {previewing && (
           // An admin seeing a cafe they don't own: always say whose view this is.
-          <div role="status" className="flex flex-wrap items-center gap-3 rounded-[1.75rem] bg-scan py-2.5 pr-2.5 pl-5 text-white shadow-card sm:rounded-full">
+          <div role="status" className="flex flex-wrap items-center gap-3 rounded-[1.75rem] print:hidden bg-scan py-2.5 pr-2.5 pl-5 text-white shadow-card sm:rounded-full">
             <Eye className="size-4.5 shrink-0 text-gold" aria-hidden="true" />
             <p className="min-w-0 flex-1 text-sm">
               <b>Previewing as the owner of {venue.name}.</b>{" "}
@@ -95,7 +95,7 @@ export function VenueLayout() {
           </div>
         )}
         {!venue.is_published && (
-          <p className="rounded-[1.25rem] bg-card px-4 py-3 text-sm text-muted-foreground shadow-card">
+          <p className="rounded-[1.25rem] bg-card px-4 py-3 text-sm text-muted-foreground shadow-card print:hidden">
             Not published yet. Visita's team publishes new listings after a first check.
           </p>
         )}

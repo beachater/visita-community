@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useParams } from "react-router";
+import { useParams, useSearchParams } from "react-router";
 import { Check, X } from "lucide-react";
 import { Button } from "@visita/ui/button";
 import { Input } from "@visita/ui/input";
@@ -19,6 +19,8 @@ const MESSAGES: Record<string, string> = {
 
 export function Rewards() {
   const { venueId } = useParams();
+  // Opened from the Overview's "Check code" button: ready to type.
+  const [params] = useSearchParams();
   const [code, setCode] = useState("");
   const [checking, setChecking] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
@@ -69,7 +71,7 @@ export function Rewards() {
             void check();
           }}
         >
-          <Input id="code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="K7Q-42M" autoComplete="off" className="h-11 font-semibold tracking-[0.1em] uppercase" />
+          <Input id="code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="K7Q-42M" autoComplete="off" autoFocus={params.has("check")} className="h-11 font-semibold tracking-[0.1em] uppercase" />
           <Button type="submit" disabled={checking} className="h-11 rounded-full px-5">{checking ? "Checking…" : "Check"}</Button>
         </form>
         {result && (

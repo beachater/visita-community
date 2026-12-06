@@ -991,5 +991,94 @@ end $$;
 select pg_temp.pass('daily limits cap an action');
 update public.platform_settings set points_enabled = false, vouchers_enabled = false;
 
+-- ---------- Monthly summary (2026-12-07): owners see their own month vs the last ----------
+insert into auth.users (id, email, raw_user_meta_data, aud, role) values
+  ('66666666-6666-6666-6666-666666666666', 'f@test', '{"full_name":"Fe"}', 'authenticated', 'authenticated'),
+  ('77777777-7777-7777-7777-777777777777', 'g@test', '{"full_name":"Gio"}', 'authenticated', 'authenticated');
+insert into public.venues (id, slug, name, is_published, amenities) values
+  ('aaaaaaaa-0000-0000-0000-000000000098', 'summary-cafe', 'Summary Cafe', true, '{"wifi": {"value": true}}');
+insert into public.venue_owners (venue_id, profile_id, role_title, contact_phone, status, reviewed_at) values
+  ('aaaaaaaa-0000-0000-0000-000000000098', '66666666-6666-6666-6666-666666666666', 'Owner', '+63 917 123 4567', 'approved', now());
+-- November 2026 (Manila) against October. Saturday 7 Nov afternoon is busiest.
+insert into public.analytics_events (venue_id, type, session_id, props, occurred_at) values
+  ('aaaaaaaa-0000-0000-0000-000000000098', 'profile_view', 'sess-sum1aaaaaaaaaaaa', '{"filters": ["wifi"]}', '2026-11-07 13:10+08'),
+  ('aaaaaaaa-0000-0000-0000-000000000098', 'profile_view', 'sess-sum2aaaaaaaaaaaa', '{"filters": ["wifi", "outlets"]}', '2026-11-07 14:10+08'),
+  ('aaaaaaaa-0000-0000-0000-000000000098', 'profile_view', 'sess-sum3aaaaaaaaaaaa', '{"filters": ["wifi"]}', '2026-11-07 15:10+08'),
+  ('aaaaaaaa-0000-0000-0000-000000000098', 'profile_view', 'sess-sum4aaaaaaaaaaaa', '{"filters": ["wifi"]}', '2026-11-07 16:10+08'),
+  ('aaaaaaaa-0000-0000-0000-000000000098', 'profile_view', 'sess-sum5aaaaaaaaaaaa', '{}', '2026-11-10 09:00+08'),
+  -- Just after midnight on 1 Nov in Manila (still 31 Oct in UTC): November.
+  ('aaaaaaaa-0000-0000-0000-000000000098', 'profile_view', 'sess-sum6aaaaaaaaaaaa', '{}', '2026-11-01 00:30+08'),
+  ('aaaaaaaa-0000-0000-0000-000000000098', 'directions_tap', 'sess-sum1aaaaaaaaaaaa', '{}', '2026-11-07 13:15+08'),
+  -- Just before midnight on 31 Oct in Manila: October.
+  ('aaaaaaaa-0000-0000-0000-000000000098', 'profile_view', 'sess-sum7aaaaaaaaaaaa', '{}', '2026-10-31 23:30+08'),
+  ('aaaaaaaa-0000-0000-0000-000000000098', 'directions_tap', 'sess-sum7aaaaaaaaaaaa', '{}', '2026-10-03 10:00+08'),
+  ('aaaaaaaa-0000-0000-0000-000000000098', 'directions_tap', 'sess-sum8aaaaaaaaaaaa', '{}', '2026-10-04 10:00+08');
+insert into public.reviews (venue_id, author_id, rating, status, created_at) values
+  ('aaaaaaaa-0000-0000-0000-000000000098', '66666666-6666-6666-6666-666666666666', 4, 'visible', '2026-10-10 12:00+08'),
+  ('aaaaaaaa-0000-0000-0000-000000000098', '77777777-7777-7777-7777-777777777777', 5, 'visible', '2026-11-05 12:00+08'),
+  ('aaaaaaaa-0000-0000-0000-000000000098', '11111111-1111-1111-1111-111111111111', 1, 'hidden', '2026-11-06 12:00+08');
+insert into public.saved_venues (profile_id, venue_id, created_at) values
+  ('66666666-6666-6666-6666-666666666666', 'aaaaaaaa-0000-0000-0000-000000000098', '2026-11-02 12:00+08'),
+  ('77777777-7777-7777-7777-777777777777', 'aaaaaaaa-0000-0000-0000-000000000098', '2026-11-03 12:00+08');
+insert into public.amenity_reports (venue_id, amenity_key, verdict, profile_id, created_at) values
+  ('aaaaaaaa-0000-0000-0000-000000000098', 'wifi', 'confirm', '66666666-6666-6666-6666-666666666666', '2026-11-04 12:00+08');
+insert into public.amenity_reports (venue_id, amenity_key, verdict, comment, profile_id, created_at) values
+  ('aaaaaaaa-0000-0000-0000-000000000098', 'wifi', 'dispute', 'Down today', '77777777-7777-7777-7777-777777777777', '2026-11-04 13:00+08');
+insert into public.vouchers (id, venue_id, title, cost, stock) values
+  ('cccccccc-0000-0000-0000-000000000098', 'aaaaaaaa-0000-0000-0000-000000000098', 'Summary coffee', 10, 5);
+insert into public.voucher_redemptions (voucher_id, user_id, code, points, expires_at, used_at) values
+  ('cccccccc-0000-0000-0000-000000000098', '77777777-7777-7777-7777-777777777777', 'SUM-222', 10, '2026-11-10 12:15+08', '2026-11-10 12:05+08');
+
+set local role anon;
+set local request.jwt.claims = '{"role":"anon"}';
+select pg_temp.expect_error($q$select public.venue_monthly_summary('aaaaaaaa-0000-0000-0000-000000000098', '2026-11-01')$q$, 'signed-out visitors get no monthly summary');
+reset role;
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}';
+select pg_temp.expect_error($q$select public.venue_monthly_summary('aaaaaaaa-0000-0000-0000-000000000098', '2026-11-01')$q$, 'visitors cannot read a cafe''s monthly summary');
+select pg_temp.expect_error($q$select public.venue_month_numbers('aaaaaaaa-0000-0000-0000-000000000098', '2026-11-01', '2026-12-01')$q$, 'the inner month numbers function is not callable');
+reset role;
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"22222222-2222-2222-2222-222222222222","role":"authenticated"}';
+select pg_temp.expect_error($q$select public.venue_monthly_summary('aaaaaaaa-0000-0000-0000-000000000098', '2026-11-01')$q$, 'the owner of another cafe cannot read this one''s summary');
+reset role;
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"66666666-6666-6666-6666-666666666666","role":"authenticated"}';
+do $$
+declare s jsonb := public.venue_monthly_summary('aaaaaaaa-0000-0000-0000-000000000098', '2026-11-18');
+begin
+  assert s ->> 'month' = '2026-11-01', 'month: ' || (s ->> 'month');
+  assert s ->> 'first_month' = '2026-10-01', 'first month: ' || coalesce(s ->> 'first_month', 'null');
+  assert (s -> 'this' ->> 'profile_view')::int = 6, 'this views: ' || (s -> 'this')::text;
+  assert (s -> 'last' ->> 'profile_view')::int = 1, 'last views: ' || (s -> 'last')::text;
+  assert (s -> 'this' ->> 'directions_tap')::int = 1 and (s -> 'last' ->> 'directions_tap')::int = 2;
+  assert (s -> 'this' ->> 'reviews')::int = 1 and (s -> 'this' ->> 'review_average')::numeric = 5, 'reviews: ' || (s -> 'this')::text;
+  assert (s -> 'last' ->> 'reviews')::int = 1 and (s -> 'last' ->> 'review_average')::numeric = 4;
+  assert (s -> 'rating_now' ->> 'average')::numeric = 4.5 and (s -> 'rating_now' ->> 'count')::int = 2, 'rating now: ' || (s -> 'rating_now')::text;
+  assert (s -> 'rating_before' ->> 'average')::numeric = 4 and (s -> 'rating_before' ->> 'count')::int = 1;
+  assert (s -> 'this' ->> 'saves')::int = 2 and (s -> 'last' ->> 'saves')::int = 0;
+  assert (s -> 'this' ->> 'amenity_confirms')::int = 1 and (s -> 'this' ->> 'amenity_disputes')::int = 1;
+  assert (s -> 'this' ->> 'vouchers_used')::int = 1 and (s -> 'last' ->> 'vouchers_used')::int = 0;
+  assert (s -> 'busiest' ->> 'dow')::int = 6 and s -> 'busiest' ->> 'block' = 'afternoon' and (s -> 'busiest' ->> 'count')::int = 4, 'busiest: ' || coalesce((s -> 'busiest')::text, 'null');
+  assert s -> 'filters' -> 0 ->> 'filter' = 'wifi' and (s -> 'filters' -> 0 ->> 'count')::int = 4, 'filters: ' || (s -> 'filters')::text;
+  assert jsonb_array_length(s -> 'filters') = 2;
+end $$;
+select pg_temp.pass('an owner gets this month against last month, in Manila months');
+do $$
+declare s jsonb := public.venue_monthly_summary('aaaaaaaa-0000-0000-0000-000000000098', '2026-10-01');
+begin
+  assert (s -> 'this' ->> 'profile_view')::int = 1;
+  assert coalesce(s -> 'busiest', 'null'::jsonb) = 'null'::jsonb, 'busiest shown under 5 views: ' || (s -> 'busiest')::text;
+end $$;
+select pg_temp.pass('no busiest time with fewer than 5 profile views');
+reset role;
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"33333333-3333-3333-3333-333333333333","role":"authenticated"}';
+do $$ begin assert (public.venue_monthly_summary('aaaaaaaa-0000-0000-0000-000000000098', '2026-11-01') -> 'this' ->> 'saves')::int = 2; end $$;
+select pg_temp.pass('admins read any cafe''s monthly summary');
+reset role;
+
 rollback;
 \echo ALL RLS SMOKE TESTS PASSED

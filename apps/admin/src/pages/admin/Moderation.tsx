@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { Star } from "lucide-react";
 import { Button } from "@visita/ui/button";
 import { cn } from "@visita/ui/utils";
+import { PHONE_SM } from "@/components/touch";
 import { removeReviewPhoto } from "@/lib/api";
 import { CONSUMER_URL, supabase } from "@/lib/supabase";
 
@@ -120,16 +121,16 @@ export function Moderation() {
             )}
             <div className="flex flex-wrap gap-2">
               {r.status === "visible" ? (
-                <Button variant="outline" size="sm" onClick={() => void setStatus(r, "hidden")}>
+                <Button variant="outline" size="sm" className={PHONE_SM} onClick={() => void setStatus(r, "hidden")}>
                   Hide
                 </Button>
               ) : (
-                <Button variant="outline" size="sm" onClick={() => void setStatus(r, "visible")}>
+                <Button variant="outline" size="sm" className={PHONE_SM} onClick={() => void setStatus(r, "visible")}>
                   Unhide
                 </Button>
               )}
               {r.photo_url && (
-                <Button variant="ghost" size="sm" onClick={() => void dropPhoto(r)}>
+                <Button variant="ghost" size="sm" className={PHONE_SM} onClick={() => void dropPhoto(r)}>
                   {confirming === r.id ? "Tap again to delete the photo" : "Remove photo"}
                 </Button>
               )}

@@ -1,10 +1,14 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { Clock } from "lucide-react";
 import type { AmenityDefinition, AmenityEntry, Json } from "@visita/shared-types";
 import { Button } from "@visita/ui/button";
 import { Input } from "@visita/ui/input";
 import { Label } from "@visita/ui/label";
+import { cn } from "@visita/ui/utils";
+import { NativeSelect } from "@/components/NativeSelect";
+import { PHONE_SM } from "@/components/touch";
 import { supabase } from "@/lib/supabase";
 import { describeEntry, toEntry } from "./amenity-form";
 import { HoursEditor } from "./HoursEditor";
@@ -71,13 +75,13 @@ function AmenityRow({ def, current, pending, onRequested }: { def: AmenityDefini
             <span className="inline-flex items-center gap-1 rounded-full border border-warning/50 px-2.5 py-1 text-xs font-medium">
               <Clock className="size-3.5" aria-hidden="true" /> Pending review: {pending.entry ? describeEntry(def, pending.entry) : "remove"}
             </span>
-            <Button variant="ghost" size="sm" onClick={() => void withdraw()}>
+            <Button variant="ghost" size="sm" className={PHONE_SM} onClick={() => void withdraw()}>
               Withdraw
             </Button>
           </div>
         ) : (
           !editing && (
-            <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
+            <Button variant="outline" size="sm" className={PHONE_SM} onClick={() => setEditing(true)}>
               Request a change
             </Button>
           )
@@ -88,11 +92,11 @@ function AmenityRow({ def, current, pending, onRequested }: { def: AmenityDefini
           <div className="grid gap-1.5">
             <Label htmlFor={`v-${def.key}`}>{def.value_type === "list" ? "Values (comma-separated)" : "Value"}</Label>
             {def.value_type === "boolean" ? (
-              <select id={`v-${def.key}`} value={value} onChange={(e) => setValue(e.target.value)} className="h-9 rounded-md border border-input bg-background px-2 text-sm">
+              <NativeSelect id={`v-${def.key}`} value={value} onChange={(e) => setValue(e.target.value)}>
                 <option value="">Choose…</option>
                 <option value="yes">Yes</option>
                 <option value="no">No</option>
-              </select>
+              </NativeSelect>
             ) : (
               <Input id={`v-${def.key}`} value={value} onChange={(e) => setValue(e.target.value)} inputMode={def.value_type === "number" ? "numeric" : undefined} />
             )}
@@ -107,15 +111,15 @@ function AmenityRow({ def, current, pending, onRequested }: { def: AmenityDefini
             </p>
           )}
           <div className="flex flex-wrap gap-2 sm:col-span-2">
-            <Button size="sm" onClick={() => void submit()}>
+            <Button size="sm" className={PHONE_SM} onClick={() => void submit()}>
               Send for review
             </Button>
             {current && (
-              <Button size="sm" variant="outline" onClick={() => void submit(true)}>
+              <Button size="sm" variant="outline" className={PHONE_SM} onClick={() => void submit(true)}>
                 Ask to remove
               </Button>
             )}
-            <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
+            <Button size="sm" variant="ghost" className={PHONE_SM} onClick={() => setEditing(false)}>
               Cancel
             </Button>
           </div>
@@ -183,13 +187,67 @@ function AmenityRequests() {
   );
 }
 
+const SECTIONS = [
+  { key: "about", label: "About" },
+  { key: "menu", label: "Menu" },
+  { key: "hours", label: "Hours" },
+  { key: "amenities", label: "Amenities" },
+] as const;
+type SectionKey = (typeof SECTIONS)[number]["key"];
+
+// One section at a time (phone-first, 2026-12-06), picked from tabs at the
+// top (?section=menu links straight to one). The others stay mounted but
+// hidden, so switching tabs keeps unsaved changes; a dot marks them.
 export function ListingEditor() {
+  const [params, setParams] = useSearchParams();
+  const asked = params.get("section");
+  const active: SectionKey = SECTIONS.some((s) => s.key === asked) ? (asked as SectionKey) : "about";
+  const [dirty, setDirty] = useState<Record<string, boolean>>({});
+  const onDirty = useMemo(
+    () => Object.fromEntries(SECTIONS.map((s) => [s.key, (d: boolean) => setDirty((all) => (all[s.key] === d ? all : { ...all, [s.key]: d }))])) as Record<SectionKey, (d: boolean) => void>,
+    [],
+  );
+
   return (
-    <div className="grid gap-10">
-      <DescriptionEditor />
-      <MenuEditor />
-      <HoursEditor />
-      <AmenityRequests />
+    <div className="grid gap-5">
+      <h1 className="sr-only">Your listing</h1>
+      <div role="tablist" aria-label="Listing sections" className="scroll-soft -mx-4 flex gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+        {SECTIONS.map((s) => (
+          <button
+            key={s.key}
+            type="button"
+            role="tab"
+            id={`tab-${s.key}`}
+            aria-selected={active === s.key}
+            aria-controls={`panel-${s.key}`}
+            onClick={() => setParams(s.key === "about" ? {} : { section: s.key }, { replace: true })}
+            className={cn(
+              "relative inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-semibold",
+              active === s.key ? "bg-primary text-primary-foreground" : "bg-card text-foreground shadow-card hover:bg-accent",
+            )}
+          >
+            {s.label}
+            {dirty[s.key] && (
+              <>
+                <span className={cn("size-2 rounded-full", active === s.key ? "bg-primary-foreground" : "bg-warning")} aria-hidden="true" />
+                <span className="sr-only">(unsaved changes)</span>
+              </>
+            )}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel" id="panel-about" aria-labelledby="tab-about" hidden={active !== "about"}>
+        <DescriptionEditor onDirty={onDirty.about} />
+      </div>
+      <div role="tabpanel" id="panel-menu" aria-labelledby="tab-menu" hidden={active !== "menu"}>
+        <MenuEditor onDirty={onDirty.menu} />
+      </div>
+      <div role="tabpanel" id="panel-hours" aria-labelledby="tab-hours" hidden={active !== "hours"}>
+        <HoursEditor onDirty={onDirty.hours} />
+      </div>
+      <div role="tabpanel" id="panel-amenities" aria-labelledby="tab-amenities" hidden={active !== "amenities"}>
+        <AmenityRequests />
+      </div>
     </div>
   );
 }

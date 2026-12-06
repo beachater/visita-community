@@ -58,8 +58,8 @@ export function AdminSidebar({ onNavigate }: { onNavigate?: () => void }) {
       </Link>
 
       <div role="group" aria-label="Workspace" className="mx-0.5 grid grid-cols-2 rounded-full bg-white/10 p-1">
-        <span aria-current="true" className="grid h-8.5 place-items-center rounded-full bg-card text-[0.8rem] font-semibold text-foreground">Admin</span>
-        <button type="button" onClick={() => setPicking(true)} className="h-8.5 rounded-full text-[0.8rem] font-semibold text-mist hover:text-white">
+        <span aria-current="true" className="grid h-11 place-items-center rounded-full bg-card lg:h-8.5 text-[0.8rem] font-semibold text-foreground">Admin</span>
+        <button type="button" onClick={() => setPicking(true)} className="h-11 rounded-full text-[0.8rem] lg:h-8.5 font-semibold text-mist hover:text-white">
           Cafe view
         </button>
       </div>
@@ -95,7 +95,7 @@ export function AdminSidebar({ onNavigate }: { onNavigate?: () => void }) {
         <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary text-sm font-semibold" aria-hidden="true">{(name || "?").charAt(0).toUpperCase()}</span>
         <span className="min-w-0 flex-1 truncate text-sm text-cloud" title={name}>{name}</span>
         <span className="rounded-full bg-white/12 px-2 py-0.5 text-[0.625rem] font-bold text-cloud">Admin</span>
-        <button type="button" onClick={() => void signOut()} className="grid size-9 shrink-0 place-items-center rounded-full text-mist hover:bg-white/10 hover:text-white" aria-label="Sign out" title="Sign out">
+        <button type="button" onClick={() => void signOut()} className="grid size-11 shrink-0 place-items-center rounded-full text-mist lg:size-9 hover:bg-white/10 hover:text-white" aria-label="Sign out" title="Sign out">
           <LogOut className="size-4" aria-hidden="true" />
         </button>
       </div>

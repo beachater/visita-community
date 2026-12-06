@@ -5,6 +5,7 @@ import { Button } from "@visita/ui/button";
 import { Input } from "@visita/ui/input";
 import { Textarea } from "@visita/ui/textarea";
 import { cn } from "@visita/ui/utils";
+import { NativeSelect } from "@/components/NativeSelect";
 import { CONTENT_PREVIEW, POST_TYPES, SAMPLE_CAFES, SAMPLE_POSTS, searchSnippet, slugify, type PostRow, type PostType } from "@/lib/content/preview";
 
 // Admin › Blog (approved 2026-12-06, board BlogAdmin): the post list and the
@@ -42,7 +43,26 @@ export function Blog() {
         <Button className="rounded-full" onClick={() => setDraft(blank)}><Plus /> New post</Button>
       </header>
       <p className="rounded-2xl bg-[#FFF4E2] px-4 py-3 text-sm text-[#6B3D05]"><b>UI preview.</b> Sample posts to try the feel. Nothing here is saved yet, and this page only shows in local dev.</p>
-      <section className="overflow-x-auto rounded-card bg-card p-2 shadow-card">
+      {/* Phones: one card per post. */}
+      <ul className="grid gap-2 md:hidden">
+        {posts.map((p) => (
+          <li key={p.id}>
+            <button
+              type="button"
+              onClick={() => setDraft({ id: p.id, title: p.title, type: p.type, author: p.author, body: "", cafes: p.cafes, cover: true })}
+              className="grid w-full gap-1.5 rounded-card bg-card p-4 text-left shadow-card hover:bg-muted/50"
+            >
+              <b>{p.title}</b>
+              <span className="text-sm text-muted-foreground">
+                {POST_TYPES.find((t) => t.id === p.type)?.label} · {p.author} · {p.updated}
+                {p.cafes.length > 0 && ` · ${p.cafes.length} ${p.cafes.length === 1 ? "cafe" : "cafes"}`}
+              </span>
+              <span className={cn("w-fit rounded-full px-2.5 py-1 text-xs font-semibold", p.status === "published" ? "bg-success/12 text-success" : "bg-muted text-muted-foreground")}>{p.status === "published" ? "Published" : "Draft"}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <section className="hidden overflow-x-auto rounded-card bg-card p-2 shadow-card md:block">
         <table className="w-full min-w-[40rem] text-sm">
           <thead>
             <tr className="text-left text-[0.6875rem] font-bold tracking-[0.08em] text-muted-foreground uppercase">
@@ -108,9 +128,9 @@ function Editor({ draft, onChange, onBack, onSave }: { draft: Draft; onChange: (
           <section className="grid gap-3 rounded-card bg-card p-4 shadow-card">
             <label className="grid gap-1.5 text-sm font-medium">
               Type
-              <select value={draft.type} onChange={(e) => set({ type: e.target.value as PostType })} className="h-9 rounded-md border border-input bg-transparent px-2 text-sm">
+              <NativeSelect value={draft.type} onChange={(e) => set({ type: e.target.value as PostType })} className="font-normal">
                 {POST_TYPES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
-              </select>
+              </NativeSelect>
             </label>
             <label className="grid gap-1.5 text-sm font-medium">
               Author
@@ -133,10 +153,10 @@ function Editor({ draft, onChange, onBack, onSave }: { draft: Draft; onChange: (
                 </span>
               ))}
             </div>
-            <select value="" onChange={(e) => addCafe(e.target.value)} className="h-9 rounded-md border border-input bg-transparent px-2 text-sm">
+            <NativeSelect aria-label="Add a cafe" value="" onChange={(e) => addCafe(e.target.value)}>
               <option value="">Add a cafe…</option>
               {SAMPLE_CAFES.filter((c) => !draft.cafes.includes(c)).map((c) => <option key={c} value={c}>{c}</option>)}
-            </select>
+            </NativeSelect>
             <p className="text-xs text-muted-foreground">Each gets a card in the post and a "Featured in" link on its page.</p>
           </section>
           <section className="grid gap-1 rounded-card bg-card p-4 shadow-card">
