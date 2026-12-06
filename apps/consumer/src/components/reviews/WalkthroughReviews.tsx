@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Star } from "lucide-react";
 import { BottomSheet } from "@visita/ui/bottom-sheet";
 import { Button } from "@visita/ui/button";
@@ -37,8 +37,11 @@ export function ReviewsPanel({ slug, cafeName, active }: { slug: string; cafeNam
   const [revision, setRevision] = useState(0);
   const refresh = useCallback(() => setRevision((n) => n + 1), []);
 
+  // Load once per cafe (and after a save), not every time the tab is shown again.
+  const loadedFor = useRef<string | null>(null);
   useEffect(() => {
-    if (!active) return;
+    const key = `${slug}|${revision}`;
+    if (!active || loadedFor.current === key) return;
     const ctrl = new AbortController();
     fetch(`/api/reviews?slug=${encodeURIComponent(slug)}`, { signal: ctrl.signal })
       .then(async (response) => {
@@ -46,7 +49,7 @@ export function ReviewsPanel({ slug, cafeName, active }: { slug: string; cafeNam
         if (!response.ok) throw new Error(body.error ?? "Couldn't load reviews. Try again.");
         return body as Payload;
       })
-      .then((payload) => { setData(payload); setError(null); setMoreError(null); })
+      .then((payload) => { loadedFor.current = key; setData(payload); setError(null); setMoreError(null); })
       .catch((cause: unknown) => {
         if (!ctrl.signal.aborted) setError(cause instanceof Error ? cause.message : "Couldn't load reviews. Try again.");
       });
@@ -77,8 +80,20 @@ export function ReviewsPanel({ slug, cafeName, active }: { slug: string; cafeNam
   return (
       <div className="grid gap-4 pt-1">
         {error && <p role="alert" className="text-sm text-destructive">{error} <button type="button" className="underline" onClick={refresh}>Retry</button></p>}
-        {!data && !error && <p className="text-sm text-muted-foreground">Loading reviews…</p>}
-        {data && <>
+        {/* Placeholder cards while loading, so the list doesn't jump in (motion audit 2026-12-06). */}
+        {!data && !error && (
+          <div className="grid gap-4" aria-busy="true" aria-label="Loading reviews">
+            <span className="h-5 w-40 animate-pulse rounded-full bg-muted" />
+            {[0, 1].map((i) => (
+              <div key={i} className="grid gap-2 rounded-card border bg-card p-4">
+                <span className="h-4 w-32 animate-pulse rounded-full bg-muted" />
+                <span className="h-3 w-20 animate-pulse rounded-full bg-muted" />
+                <span className="h-3 w-full animate-pulse rounded-full bg-muted" />
+              </div>
+            ))}
+          </div>
+        )}
+        {data && <div className="grid animate-fade-in gap-4">
           {/* Phones stack the summary over the button; wider screens put them side by side. */}
           <div className="grid gap-3 sm:flex sm:items-center sm:justify-between">
             <p className="text-sm text-muted-foreground">{average ? `★ ${average} · ${count} ${count === 1 ? "review" : "reviews"}` : "No reviews yet. Be the first."}</p>
@@ -98,7 +113,7 @@ export function ReviewsPanel({ slug, cafeName, active }: { slug: string; cafeNam
           ))}
           {moreError && <p role="alert" className="text-sm text-destructive">{moreError}</p>}
           {data.nextCursor && <Button type="button" variant="outline" onClick={loadMore} disabled={loadingMore} className="justify-self-center">{loadingMore ? "Loading…" : "Show more reviews"}</Button>}
-        </>}
+        </div>}
       </div>
   );
 }

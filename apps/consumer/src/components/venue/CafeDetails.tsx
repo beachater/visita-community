@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useStore } from "@nanostores/react";
 import { ArrowRight, BadgeCheck, Heart, Info, LocateFixed, MapPin, MessageSquare, Navigation, Star, UtensilsCrossed, X, type LucideIcon } from "lucide-react";
 import type { AmenityDefinition, MenuItem, VenueAmenities, WeeklyHours } from "@visita/shared-types";
@@ -81,8 +81,28 @@ export function DetailTabs({ value, onChange, hasMenu, tone = "light" }: { value
     { id: "reviews", label: "Reviews", icon: Star },
     ...(hasMenu ? [{ id: "menu" as const, label: "Menu", icon: UtensilsCrossed }] : []),
   ];
+  // A thumb slides behind the selected tab (motion audit 2026-12-06).
+  const listRef = useRef<HTMLDivElement>(null);
+  const [thumb, setThumb] = useState<{ x: number; w: number } | null>(null);
+  useLayoutEffect(() => {
+    const measure = () => {
+      const el = listRef.current?.querySelector<HTMLElement>('[aria-selected="true"]');
+      if (el) setThumb({ x: el.offsetLeft, w: el.offsetWidth });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    if (listRef.current) observer.observe(listRef.current);
+    return () => observer.disconnect();
+  }, [value, hasMenu]);
   return (
-    <div role="tablist" aria-label="Cafe details" className={cn("flex gap-1 rounded-full p-1", dark ? "bg-white/10" : "bg-card ring-1 ring-accent")}>
+    <div ref={listRef} role="tablist" aria-label="Cafe details" className={cn("relative flex gap-1 rounded-full p-1", dark ? "bg-white/10" : "bg-card ring-1 ring-accent")}>
+      {thumb && (
+        <span
+          aria-hidden="true"
+          className={cn("absolute top-1 bottom-1 left-0 rounded-full transition-[transform,width] duration-220 ease-out-soft", dark ? "bg-cloud" : "bg-foreground")}
+          style={{ width: thumb.w, transform: `translateX(${thumb.x}px)` }}
+        />
+      )}
       {items.map(({ id, label, icon: Icon }) => (
         <button
           key={id}
@@ -91,8 +111,9 @@ export function DetailTabs({ value, onChange, hasMenu, tone = "light" }: { value
           aria-selected={value === id}
           onClick={() => onChange(id)}
           className={cn(
-            "inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full text-sm font-semibold transition-colors",
-            value === id ? (dark ? "bg-cloud text-navy" : "bg-foreground text-white") : dark ? "hover:bg-white/10" : "hover:bg-muted",
+            "relative inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full text-sm font-semibold transition-colors duration-220",
+            value === id ? (dark ? "text-navy" : "text-white") : dark ? "hover:bg-white/10" : "hover:bg-muted",
+            value === id && !thumb && (dark ? "bg-cloud" : "bg-foreground"),
           )}
         >
           <Icon className="size-4" aria-hidden="true" /> {label}
@@ -157,7 +178,14 @@ export function useMinuteClock(): Date {
 
 export function CafeDetails({ cafe, definitions, tone, showName = true, onClose, distance, onRequestDistance, actions, onOpenMenu, accuracyReturnPath, fullPageHref, onDirections, saveSlug, tabs }: Props) {
   const [tab, setTab] = useState<DetailsTab>("info");
-  useEffect(() => setTab("info"), [cafe.id]);
+  const [reviewsSeen, setReviewsSeen] = useState(false);
+  useEffect(() => {
+    setTab("info");
+    setReviewsSeen(false);
+  }, [cafe.id]);
+  useEffect(() => {
+    if (tab === "reviews") setReviewsSeen(true);
+  }, [tab]);
   const t = TONE[tone];
   const dark = tone === "dark";
   const now = useMinuteClock();
@@ -231,12 +259,16 @@ export function CafeDetails({ cafe, definitions, tone, showName = true, onClose,
       {actions && <div>{actions}</div>}
 
       {tabs && <DetailTabs value={tab} onChange={setTab} hasMenu={tabs.menu !== null} tone={tone} />}
-      {tabs && tab === "reviews" && tabs.reviews(true)}
-      {tabs && tab === "menu" && tabs.menu}
+      {/* Each pane fades in as it's chosen. Reviews stay mounted after their
+          first open, so switching back doesn't reload them. */}
+      {tabs && (tab === "reviews" || reviewsSeen) && (
+        <div hidden={tab !== "reviews"} className="animate-pane-in">{tabs.reviews(tab === "reviews")}</div>
+      )}
+      {tabs && tab === "menu" && <div key="menu" className="animate-pane-in">{tabs.menu}</div>}
 
       {/* Tabbed, Info is one column with thin lines between its parts. */}
       {(!tabs || tab === "info") && (
-      <div className={cn("grid gap-5", tabs && ["[&>*+*]:border-t [&>*+*]:pt-5", dark ? "[&>*+*]:border-white/15" : "[&>*+*]:border-accent"])}>
+      <div key="info" className={cn("grid gap-5", tabs && "animate-pane-in", tabs && ["[&>*+*]:border-t [&>*+*]:pt-5", dark ? "[&>*+*]:border-white/15" : "[&>*+*]:border-accent"])}>
       {/* Hours, folded: open or closed first, the week on tap. */}
       <HoursFold hours={cafe.hours} tone={tone} />
 
