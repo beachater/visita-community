@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareText, highlights, manilaMonth, monthLabel, monthOptions, previousMonth, trend, type MonthNumbers, type MonthlySummary } from "./summary-data";
+import { comparedWith, compareText, highlights, manilaMonth, monthLabel, monthOptions, previousMonth, trend, type MonthNumbers, type MonthlySummary } from "./summary-data";
 
 const zero: MonthNumbers = {
   profile_view: 0, walkthrough_open: 0, directions_tap: 0, search_appearance: 0, reviews: 0,
@@ -104,5 +104,18 @@ describe("months", () => {
     expect(monthLabel("2026-11-01")).toBe("November 2026");
     expect(monthLabel("2026-12-01", "2026-12-01")).toBe("December 2026 (so far)");
     expect(previousMonth("2027-01-01")).toBe("2026-12-01");
+  });
+});
+
+describe("comparing a month in progress", () => {
+  it("names the same days of last month", () => {
+    expect(comparedWith({ month: "2026-12-01", partial_through: "2026-12-06" })).toBe("Nov 1–⁠6");
+    expect(comparedWith({ month: "2026-01-01", partial_through: "2026-01-01" })).toBe("Dec 1");
+    expect(comparedWith({ month: "2026-11-01", partial_through: null })).toBe("last month");
+  });
+  it("uses that name in the comparison", () => {
+    expect(compareText(60, 50, "Nov 1–6")).toBe("Up 20% from Nov 1–6");
+    expect(compareText(0, 0, "Nov 1–6")).toBe("None, same as Nov 1–6");
+    expect(compareText(0, 0)).toBe("None either month");
   });
 });

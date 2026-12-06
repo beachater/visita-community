@@ -25,6 +25,8 @@ export type TimeBlock = "morning" | "afternoon" | "evening" | "night";
 
 export interface MonthlySummary {
   month: string; // YYYY-MM-01
+  /** Set while the month is in progress: `last` then covers the same days of last month. */
+  partial_through?: string | null;
   first_month: string | null;
   this: MonthNumbers;
   last: MonthNumbers;
@@ -46,13 +48,14 @@ export const METRIC_LABEL: Record<Metric, string> = {
 /**
  * This month against last month in words. A percentage only when last month
  * had at least 10, since small numbers make big, meaningless percentages.
+ * `than` names what it is compared with ("Nov 1–6" while a month is in progress).
  */
-export function compareText(now: number, before: number): string {
-  if (now === before) return before === 0 ? "None either month" : "Same as last month";
+export function compareText(now: number, before: number, than = "last month"): string {
+  if (now === before) return before === 0 ? (than === "last month" ? "None either month" : `None, same as ${than}`) : `Same as ${than}`;
   if (before >= 10) {
     const pct = Math.round(((now - before) / before) * 100);
-    if (pct === 0) return "About the same as last month";
-    return pct > 0 ? `Up ${pct}% from last month` : `Down ${-pct}% from last month`;
+    if (pct === 0) return `About the same as ${than}`;
+    return pct > 0 ? `Up ${pct}% from ${than}` : `Down ${-pct}% from ${than}`;
   }
   return now > before ? `Up from ${before} to ${now}` : `Down from ${before} to ${now}`;
 }
@@ -146,6 +149,16 @@ export function monthOptions(current: string, first: string | null, limit = 24):
 export function monthLabel(month: string, current?: string): string {
   const label = new Intl.DateTimeFormat("en-PH", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}T00:00:00Z`));
   return month === current ? `${label} (so far)` : label;
+}
+
+/** What a month is compared with: "last month", or "Nov 1–6" while it is in progress. */
+export function comparedWith(s: Pick<MonthlySummary, "month" | "partial_through">): string {
+  if (!s.partial_through) return "last month";
+  const prev = previousMonth(s.month);
+  const name = new Intl.DateTimeFormat("en-PH", { month: "short", timeZone: "UTC" }).format(new Date(`${prev}T00:00:00Z`));
+  const day = Number(s.partial_through.slice(8, 10));
+  // No line break inside "Nov 1–6".
+  return day === 1 ? `${name} 1` : `${name} 1–⁠${day}`;
 }
 
 export function previousMonth(month: string): string {

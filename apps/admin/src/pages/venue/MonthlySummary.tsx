@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowDownRight, ArrowRight, ArrowUpRight, Printer, Sparkles } from "lucide-react";
 import { Button } from "@visita/ui/button";
 import { cn } from "@visita/ui/utils";
@@ -6,12 +6,14 @@ import { NativeSelect } from "@/components/NativeSelect";
 import { supabase } from "@/lib/supabase";
 import { FILTER_LABEL } from "./analytics-data";
 import {
+  comparedWith,
   compareText,
   highlights,
   manilaMonth,
   METRIC_LABEL,
   monthLabel,
   monthOptions,
+  previousMonth,
   rating,
   trend,
   type Metric,
@@ -29,7 +31,9 @@ const TREND_ICON = { up: ArrowUpRight, down: ArrowDownRight, same: ArrowRight };
 export function MonthlySummary() {
   const { venue } = useVenue();
   const current = useMemo(() => manilaMonth(new Date()), []);
-  const [month, setMonth] = useState(current);
+  // Opens on the last full month; falls back to this month when there's nothing before it.
+  const [month, setMonth] = useState(() => previousMonth(current));
+  const settled = useRef(false);
   const [firstMonth, setFirstMonth] = useState<string | null>(null);
   const [data, setData] = useState<Summary | null>(null);
   const [error, setError] = useState(false);
@@ -61,18 +65,27 @@ export function MonthlySummary() {
         return;
       }
       const s = d as unknown as Summary;
+      if (!settled.current) {
+        settled.current = true;
+        if (!s.first_month || s.first_month > month) {
+          setFirstMonth(s.first_month);
+          setMonth(current);
+          return;
+        }
+      }
       setData(s);
       setFirstMonth(s.first_month);
     });
     return () => {
       live = false;
     };
-  }, [venue.id, month]);
+  }, [venue.id, month, current]);
 
   const options = monthOptions(current, firstMonth);
   const filterLabel = (key: string) => labels[key] ?? FILTER_LABEL[key] ?? key;
   const lines = data ? highlights(data, filterLabel) : [];
   const isCurrent = month === current;
+  const than = data ? comparedWith(data) : "last month";
   const metrics: Metric[] = ["profile_view", "search_appearance", "walkthrough_open", "directions_tap", "saves", "reviews"].filter(
     (m) => m !== "walkthrough_open" || venue.splat_url || (data && (data.this.walkthrough_open || data.last.walkthrough_open)),
   ) as Metric[];
@@ -98,7 +111,7 @@ export function MonthlySummary() {
             <Printer aria-hidden="true" /> Save as PDF
           </Button>
         </div>
-        <p className="hidden text-sm print:block">{monthLabel(month, current)}, compared with the month before</p>
+        <p className="hidden text-sm print:block">{monthLabel(month, current)}, compared with {than === "last month" ? "the month before" : than}</p>
       </header>
 
       {error && <p role="alert">Couldn't load this month. Try again.</p>}
@@ -134,7 +147,7 @@ export function MonthlySummary() {
                     <dd className="font-display text-2xl tabular-nums">{now.toLocaleString("en-US")}</dd>
                     <dd className="flex items-start gap-1 text-xs leading-snug">
                       <Icon className={cn("mt-px size-3.5 shrink-0", now > before ? "text-success" : "text-muted-foreground")} aria-hidden="true" />
-                      {compareText(now, before)}
+                      {compareText(now, before, than)}
                     </dd>
                   </div>
                 );
@@ -169,7 +182,7 @@ export function MonthlySummary() {
               </Row>
               {(data.this.vouchers_used > 0 || data.last.vouchers_used > 0) && (
                 <Row label="Reward codes used">
-                  {data.this.vouchers_used} ({data.last.vouchers_used} last month)
+                  {data.this.vouchers_used} ({data.last.vouchers_used} {than === "last month" ? "last month" : `on ${than}`})
                 </Row>
               )}
               {data.filters.length > 0 && (

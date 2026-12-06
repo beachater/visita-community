@@ -77,4 +77,13 @@ export const FILTER_LABEL: Record<string, string> = {
   open247: "Open 24/7",
   outdoor: "Outdoor area",
   parking: "Parking",
+  climate: "Climate",
+  seats: "Seats",
+  tables: "Tables",
+  table_types: "Table types",
+  restroom: "Restroom",
+  accessibility: "Accessibility",
+  payment_methods: "Payment methods",
+  time_limit: "Time limit",
+  min_spend: "Minimum spend",
 };

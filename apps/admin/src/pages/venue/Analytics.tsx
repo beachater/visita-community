@@ -51,7 +51,7 @@ function StatTile({ label, value, note }: { label: string; value: string; note?:
 
 function useWidth<T extends HTMLElement>() {
   const ref = useRef<T>(null);
-  const [width, setWidth] = useState(640);
+  const [width, setWidth] = useState(0);
   useEffect(() => {
     if (!ref.current) return;
     const ro = new ResizeObserver(([e]) => setWidth(Math.max(280, Math.floor(e!.contentRect.width))));
@@ -82,7 +82,9 @@ function DailyChart({ days }: { days: DayPoint[] }) {
   };
 
   return (
-    <div ref={wrap} className="relative">
+    <div ref={wrap} className="relative min-w-0">
+      {/* Drawn only once the box is measured: a guessed width stretched phone screens. */}
+      {width > 0 && (
       <svg
         width={width}
         height={height}
@@ -146,6 +148,7 @@ function DailyChart({ days }: { days: DayPoint[] }) {
           </g>
         )}
       </svg>
+      )}
       {hover !== null && days[hover] && (
         <div
           role="status"

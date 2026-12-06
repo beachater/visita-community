@@ -18,6 +18,8 @@ declare
   this_from timestamptz;
   this_to timestamptz;
   last_from timestamptz;
+  last_to timestamptz;
+  partial_through date;
   views int;
   first_day date;
 begin
@@ -33,6 +35,13 @@ begin
   this_from := m_start::timestamp at time zone 'Asia/Manila';
   this_to := (m_start + interval '1 month')::timestamp at time zone 'Asia/Manila';
   last_from := (m_start - interval '1 month')::timestamp at time zone 'Asia/Manila';
+  last_to := this_from;
+  -- The month in progress is compared with the same stretch of last month
+  -- (Dec 1-6 against Nov 1-6), not all of it, so it doesn't read as a drop.
+  if this_to > now() and this_from <= now() then
+    last_to := least(this_from, last_from + (now() - this_from));
+    partial_through := (now() at time zone 'Asia/Manila')::date;
+  end if;
 
   select count(*) into views
   from public.analytics_events
@@ -46,9 +55,10 @@ begin
 
   return jsonb_build_object(
     'month', m_start,
+    'partial_through', partial_through,
     'first_month', date_trunc('month', first_day)::date,
     'this', public.venue_month_numbers(p_venue_id, this_from, this_to),
-    'last', public.venue_month_numbers(p_venue_id, last_from, this_from),
+    'last', public.venue_month_numbers(p_venue_id, last_from, last_to),
     -- Overall rating (visible reviews) at the end of each month.
     'rating_now', (
       select jsonb_build_object('average', round(avg(rating), 2), 'count', count(*))
