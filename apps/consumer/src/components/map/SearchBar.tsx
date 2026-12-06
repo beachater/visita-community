@@ -131,7 +131,8 @@ export function SearchBar({ venues, onPick, home = false, rail = false, wide = f
 
       {open && (list.length > 0 || !showingRecent) && (
         <div id={listId} className={cn(
-            "overflow-y-auto px-4 py-2",
+            "overflow-y-auto px-4 py-2 animate-in fade-in-0 duration-150 ease-out-soft",
+            !inline && "slide-in-from-top-1",
             inline ? "mt-2 max-h-[calc(100dvh-9rem)] rounded-[1.25rem] bg-muted/60" : "surface-raised absolute inset-x-0 z-20 max-h-[50dvh] rounded-card",
             !inline && (wide ? "top-[calc(100%+0.5rem)]" : home || rail ? "top-[3.75rem]" : "top-14"),
           )}>

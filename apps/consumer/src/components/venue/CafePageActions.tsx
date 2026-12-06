@@ -1,7 +1,7 @@
+import { SaveHeart } from "../kit/SaveHeart";
 import { useState } from "react";
 import { useStore } from "@nanostores/react";
-import { Heart, MessageSquare, Navigation, Share2, UtensilsCrossed, type LucideIcon } from "lucide-react";
-import { cn } from "@visita/ui/utils";
+import { MessageSquare, Navigation, Share2, UtensilsCrossed, type LucideIcon } from "lucide-react";
 import { $saved, toggleSaved } from "@/lib/visitor/stores";
 
 // The cafe page's round quick actions (approved cafe page, 2026-11-14), the
@@ -55,7 +55,7 @@ export function CafePageActions({ slug, name, directionsHref, hasMenu }: Props) 
         </a>
       ))}
       <button type="button" className={item} aria-pressed={saved} onClick={() => toggleSaved(slug)}>
-        <span className={round}><Heart className={cn("size-5", saved && "fill-current")} aria-hidden="true" /></span>
+        <span className={round}><SaveHeart saved={saved} className="size-5" /></span>
         {saved ? "Saved" : "Save"}
       </button>
       <button type="button" className={item} onClick={() => void share()}>

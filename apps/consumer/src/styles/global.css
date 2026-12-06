@@ -306,3 +306,8 @@
 
 /* Map buttons and credit glide to their new height as the sheet or a card changes (motion audit 2026-12-06). */
 .map-home-controls, .map-home .maplibregl-ctrl-bottom-right { transition: bottom var(--motion-base) var(--ease-out-soft), opacity var(--motion-fast); }
+
+/* The phone sheet morphs between its peek and full-height search (View Transitions, motion audit 2026-12-06). */
+.map-home-peek { view-transition-name: map-sheet; }
+::view-transition-group(map-sheet) { animation-duration: var(--motion-slow); animation-timing-function: var(--ease-sheet); }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: var(--motion-fast); }

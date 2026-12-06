@@ -1,5 +1,6 @@
+import { SaveHeart } from "../kit/SaveHeart";
 import { useStore } from "@nanostores/react";
-import { Heart, Navigation, Share2 } from "lucide-react";
+import { Navigation, Share2 } from "lucide-react";
 import { cn } from "@visita/ui/utils";
 import { $saved, toggleSaved } from "@/lib/visitor/stores";
 import { useShareCafe } from "./CafePageActions";
@@ -30,7 +31,7 @@ export function CafeBottomBar({ slug, name, directionsHref }: Props) {
         </a>
       )}
       <button type="button" className={cn(round, !directionsHref && "flex-1")} aria-pressed={saved} aria-label={saved ? "Saved" : "Save"} onClick={() => toggleSaved(slug)}>
-        <Heart className={cn("size-5", saved && "fill-current")} aria-hidden="true" />
+        <SaveHeart saved={saved} className="size-5" />
       </button>
       <button type="button" className={round} aria-label={shared ? "Link copied" : "Share"} onClick={() => void share()}>
         <Share2 className="size-5" aria-hidden="true" />

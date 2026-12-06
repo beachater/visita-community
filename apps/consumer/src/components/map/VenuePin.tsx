@@ -24,7 +24,7 @@ export function VenuePin({ name, scanned, selected, onSelect }: Props) {
       aria-label={`${name}${scanned ? ", scanned" : ", not scanned yet"}`}
       aria-pressed={selected}
       className={cn(
-        "visita-venue-pin grid size-11 place-items-end justify-center rounded-full transition-transform focus-visible:outline-2 focus-visible:outline-ring",
+        "visita-venue-pin grid size-11 place-items-end justify-center rounded-full transition-transform duration-220 ease-spring focus-visible:outline-2 focus-visible:outline-ring",
         selected && "z-10 scale-125",
       )}
     >
@@ -33,7 +33,8 @@ export function VenuePin({ name, scanned, selected, onSelect }: Props) {
         height="36"
         viewBox="0 0 28 36"
         aria-hidden="true"
-        className="overflow-visible"
+        // Pins grow in from their tip as they appear (filters, first load); motion audit 2026-12-06.
+        className="origin-bottom animate-in overflow-visible fade-in-0 zoom-in-75 duration-150 ease-out-soft"
         style={{ filter: selected ? "drop-shadow(0 5px 8px rgba(4, 44, 83, 0.6))" : "drop-shadow(0 3px 4px rgba(4, 44, 83, 0.45))" }}
       >
         {selected && <path d={pinShape} fill="none" stroke="var(--brand-cloud)" strokeWidth="7" strokeLinejoin="round" />}

@@ -1,7 +1,7 @@
-import { Heart, Navigation, Share2 } from "lucide-react";
+import { SaveHeart } from "../kit/SaveHeart";
+import { Navigation, Share2 } from "lucide-react";
 import type { AmenityDefinition } from "@visita/shared-types";
 import { BottomSheet } from "@visita/ui/bottom-sheet";
-import { cn } from "@visita/ui/utils";
 import { accuracyReturnPath } from "@/lib/venue/amenity-report";
 import type { WalkthroughCafe } from "@/lib/venue/types";
 import { ReviewsPanel } from "../reviews/WalkthroughReviews";
@@ -41,7 +41,7 @@ export function MobileInfoSheet({ cafe, definitions, open, onOpenChange, onDirec
             <Navigation className="size-[1.125rem]" aria-hidden="true" /> Get directions
           </button>
           <button type="button" className={round} aria-pressed={saved} aria-label={saved ? "Saved" : "Save"} onClick={onSave}>
-            <Heart className={cn("size-5", saved && "fill-current")} aria-hidden="true" />
+            <SaveHeart saved={saved} className="size-5" />
           </button>
           <button type="button" className={round} aria-label="Share" onClick={onShare}>
             <Share2 className="size-5" aria-hidden="true" />

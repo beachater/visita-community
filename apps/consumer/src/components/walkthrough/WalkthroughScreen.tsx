@@ -1,8 +1,9 @@
+import { SaveHeart } from "../kit/SaveHeart";
 import { track } from "@/lib/analytics/track";
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "@nanostores/react";
 import { toast } from "sonner";
-import { BadgeCheck, ChevronLeft, ChevronRight, ChevronUp, Heart, Share2, X } from "lucide-react";
+import { BadgeCheck, ChevronLeft, ChevronRight, ChevronUp, Share2, X } from "lucide-react";
 import type { AmenityDefinition } from "@visita/shared-types";
 import { Button } from "@visita/ui/button";
 import { Toaster } from "@visita/ui/sonner";
@@ -140,7 +141,7 @@ export function WalkthroughScreen({ cafe, definitions, profile, onClose, fullPag
           </Button>
           <div className="pointer-events-auto flex gap-2">
             <Button size="icon" className={cn(glassButton, "rounded-full")} aria-label={saved ? "Remove from saved" : "Save cafe"} aria-pressed={saved} onClick={onSave}>
-              <Heart className={cn("size-5", saved && "fill-current")} />
+              <SaveHeart saved={saved} className="size-5" />
             </Button>
             <Button size="icon" className={cn(glassButton, "rounded-full")} aria-label="Share" onClick={onShare}>
               <Share2 className="size-5" />

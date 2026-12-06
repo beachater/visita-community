@@ -48,12 +48,14 @@ export function FilterSheet({ open, onOpenChange, options, filters, onChange, re
 }
 
 /** Computers: a panel beside the list card. No dimmed screen; the list and pins update as you choose. */
-export function FilterPanel({ onClose, options, filters, onChange, result, showUnknown, onShowUnknown }: Omit<Props, "open" | "onOpenChange"> & { onClose: () => void }) {
+export function FilterPanel({ onClose, options, filters, onChange, result, showUnknown, onShowUnknown, state = "open" }: Omit<Props, "open" | "onOpenChange"> & { onClose: () => void; state?: "open" | "closed" }) {
   const count = result.shown.length;
   return (
     <section
       aria-label="Filters"
-      className="surface-raised pointer-events-auto absolute top-24 left-[24rem] z-30 flex max-h-[calc(100%-7rem)] w-[23.75rem] flex-col overflow-hidden rounded-card lg:left-[28.25rem]"
+      data-state={state}
+      // Slides in beside the list and fades out on close (motion audit 2026-12-06).
+      className="surface-raised pointer-events-auto absolute top-24 left-[24rem] z-30 flex max-h-[calc(100%-7rem)] w-[23.75rem] animate-in fade-in-0 slide-in-from-left-2 flex-col overflow-hidden rounded-card duration-220 ease-out-soft data-[state=closed]:pointer-events-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:slide-out-to-left-2 data-[state=closed]:duration-160 data-[state=closed]:ease-in-soft data-[state=closed]:fill-mode-forwards lg:left-[28.25rem]"
       onKeyDown={(e) => e.key === "Escape" && onClose()}
     >
       <div className="flex shrink-0 items-center justify-between px-5 pt-5 pb-2">

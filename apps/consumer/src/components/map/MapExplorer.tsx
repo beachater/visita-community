@@ -35,7 +35,8 @@ import { HomeRail } from "./HomeRail";
 import { PinCard } from "./PinCard";
 import { SearchBar } from "./SearchBar";
 import { MenuAvatar } from "./MenuAvatar";
-import { useLatest, usePresence } from "@/lib/motion";
+import { flushSync } from "react-dom";
+import { prefersReducedMotion, useLatest, usePresence } from "@/lib/motion";
 import { VenuePin } from "./VenuePin";
 import { BASEMAP_KEY, setupMapLibre } from "./setup";
 
@@ -73,6 +74,7 @@ export function MapExplorer({ mode, title, lede }: Props) {
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
   const [showUnknown, setShowUnknown] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const filterPanel = usePresence(filtersOpen, 160);
   const [openNow, setOpenNow] = useState(false);
   const [threeDOnly, setThreeDOnly] = useState(false);
   const [cardHeight, setCardHeight] = useState(0);
@@ -253,8 +255,15 @@ export function MapExplorer({ mode, title, lede }: Props) {
   // Phone home (option D, approved 2026-12-06, Apple Maps style): search with
   // your picture, then the quick filters, as the first two rows of the cafe
   // sheet. The top of the screen is just the map and the Visita chip.
-  const sheetChip = "inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-muted px-3.5 text-sm font-medium";
-  const [sheetSearching, setSheetSearching] = useState(false);
+  const sheetChip = "inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-muted px-3.5 text-sm font-medium transition-colors duration-150";
+  const [sheetSearching, setSheetSearchingNow] = useState(false);
+  // The sheet grows to full height with a View Transition where supported (motion audit 2026-12-06);
+  // elsewhere, and under reduced motion, it just switches.
+  const setSheetSearching = useCallback((value: boolean) => {
+    const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
+    if (!doc.startViewTransition || prefersReducedMotion()) return setSheetSearchingNow(value);
+    doc.startViewTransition(() => flushSync(() => setSheetSearchingNow(value)));
+  }, []);
   const phoneHead = data && mode === "hero" && !railMode && (
     <>
       {/* Search here honours the chips and filters, so they narrow the results as you type. */}
@@ -587,8 +596,9 @@ export function MapExplorer({ mode, title, lede }: Props) {
       </div>
 
       {railMode ? (
-        filtersOpen && (
+        filterPanel.mounted && (
           <FilterPanel
+            state={filterPanel.state}
             onClose={() => setFiltersOpen(false)}
             options={options}
             filters={filters}

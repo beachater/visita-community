@@ -1,3 +1,4 @@
+import { SaveHeart } from "../kit/SaveHeart";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useStore } from "@nanostores/react";
 import { ArrowRight, BadgeCheck, Heart, Info, LocateFixed, MapPin, MessageSquare, Navigation, Star, UtensilsCrossed, X, type LucideIcon } from "lucide-react";
@@ -128,7 +129,7 @@ export function SaveBeside({ slug }: { slug: string }) {
   const saved = useStore($saved).includes(slug);
   return (
     <button type="button" onClick={() => toggleSaved(slug)} aria-pressed={saved} aria-label={saved ? "Saved" : "Save"} className="grid size-11 place-items-center rounded-full bg-accent text-primary transition-colors hover:bg-mist/60">
-      <Heart className={cn("size-[1.125rem]", saved && "fill-current")} aria-hidden="true" />
+      <SaveHeart saved={saved} className="size-[1.125rem]" />
     </button>
   );
 }
