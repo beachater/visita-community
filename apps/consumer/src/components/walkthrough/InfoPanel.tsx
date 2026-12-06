@@ -1,25 +1,23 @@
+import { Navigation } from "lucide-react";
 import type { AmenityDefinition } from "@visita/shared-types";
 import { accuracyReturnPath } from "@/lib/venue/amenity-report";
 import type { WalkthroughCafe } from "@/lib/venue/types";
-import { CafeActions, CafeDetails } from "../venue/CafeDetails";
+import { ReviewsPanel } from "../reviews/WalkthroughReviews";
+import { MenuList } from "../venue/MenuSheet";
+import { CafeDetails } from "../venue/CafeDetails";
 
-// PRD 4.2 "Cafe info panel", as approved in BEA-14 idea 3: one near-solid
-// panel on the left of the walkthrough, a third of the screen wide, with
-// everything we know in reading order. It scrolls on its own when the
-// screen is short. Unknown fields don't render.
+// PRD 4.2 "Cafe info panel": one near-solid panel on the left of the
+// walkthrough, laid out like the cafe page (aligned 2026-12-06): Info /
+// Reviews / Menu tabs, and Get directions along the bottom. Save and Share
+// stay at the top right of the screen. It scrolls on its own when short.
 
 interface Props {
   cafe: WalkthroughCafe;
   definitions: AmenityDefinition[];
-  /** "1.2 km away", or null when location isn't known. */
-  distance: string | null;
-  onRequestDistance: (() => void) | null;
   onDirections: () => void;
-  onOpenMenu: () => void;
-  onOpenReviews: () => void;
 }
 
-export function InfoPanel({ cafe, definitions, distance, onRequestDistance, onDirections, onOpenMenu, onOpenReviews }: Props) {
+export function InfoPanel({ cafe, definitions, onDirections }: Props) {
   return (
     <aside
       aria-label={`About ${cafe.name}`}
@@ -27,16 +25,28 @@ export function InfoPanel({ cafe, definitions, distance, onRequestDistance, onDi
     >
       {/* The rounded panel clips; the inner area scrolls, so the scrollbar stays clear of the corners. */}
       <div className="scroll-soft min-h-0 flex-1 overflow-y-auto overscroll-contain">
-      <CafeDetails
-        cafe={cafe}
-        definitions={definitions}
-        tone="dark"
-        distance={distance}
-        onRequestDistance={onRequestDistance}
-        onOpenMenu={onOpenMenu}
-        accuracyReturnPath={accuracyReturnPath(cafe.slug, true)}
-        actions={<CafeActions tone="dark" onDirections={onDirections} onReviews={onOpenReviews} onMenu={cafe.menu.length > 0 ? onOpenMenu : null} />}
-      />
+        <CafeDetails
+          cafe={cafe}
+          definitions={definitions}
+          tone="dark"
+          distance={null}
+          onRequestDistance={null}
+          accuracyReturnPath={accuracyReturnPath(cafe.slug, true)}
+          tabs={{
+            // Reviews are drawn for light surfaces: give them one inside the dark panel.
+            reviews: (active) => (
+              <div className="rounded-[1.25rem] bg-card p-3.5 text-card-foreground">
+                <ReviewsPanel slug={cafe.slug} cafeName={cafe.name} active={active} />
+              </div>
+            ),
+            menu: cafe.menu.length > 0 ? <MenuList menu={cafe.menu} tone="dark" /> : null,
+          }}
+        />
+      </div>
+      <div className="border-t border-white/15 p-3">
+        <button type="button" onClick={onDirections} className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-primary text-[0.9375rem] font-semibold text-primary-foreground hover:bg-primary/90">
+          <Navigation className="size-[1.125rem]" aria-hidden="true" /> Get directions
+        </button>
       </div>
     </aside>
   );

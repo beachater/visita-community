@@ -1,29 +1,54 @@
+import { Heart, Navigation, Share2 } from "lucide-react";
 import type { AmenityDefinition } from "@visita/shared-types";
 import { BottomSheet } from "@visita/ui/bottom-sheet";
+import { cn } from "@visita/ui/utils";
 import { accuracyReturnPath } from "@/lib/venue/amenity-report";
 import type { WalkthroughCafe } from "@/lib/venue/types";
-import { CafeActions, CafeDetails } from "../venue/CafeDetails";
+import { ReviewsPanel } from "../reviews/WalkthroughReviews";
+import { MenuList } from "../venue/MenuSheet";
+import { CafeDetails } from "../venue/CafeDetails";
 
-// The phone details sheet. Same order and single "Help keep this accurate"
-// button as the desktop panel (BEA-14 idea 3), in one column.
+// The phone details sheet in the walkthrough, laid out like the cafe page
+// (agreed 2026-12-01, aligned 2026-12-06): Info / Reviews / Menu tabs, and
+// Get directions, Save and Share in a bar along the bottom.
 
 interface Props {
   cafe: WalkthroughCafe;
   definitions: AmenityDefinition[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  distance: string | null;
-  onRequestDistance: (() => void) | null;
   onDirections: () => void;
-  onOpenMenu: () => void;
-  onOpenReviews: () => void;
+  saved: boolean;
+  onSave: () => void;
+  onShare: () => void;
   /** Link to the cafe's own page, when the walkthrough was opened from the map. */
   fullPageHref?: string | null;
 }
 
-export function MobileInfoSheet({ cafe, definitions, open, onOpenChange, distance, onRequestDistance, onDirections, onOpenMenu, onOpenReviews, fullPageHref }: Props) {
+const round = "grid size-12 shrink-0 place-items-center rounded-full bg-accent text-primary transition-colors hover:bg-mist/60";
+
+export function MobileInfoSheet({ cafe, definitions, open, onOpenChange, onDirections, saved, onSave, onShare, fullPageHref }: Props) {
   return (
-    <BottomSheet open={open} onOpenChange={onOpenChange} title={cafe.name} description={`About ${cafe.name}`} className="md:hidden [&_[data-slot=sheet-description]]:sr-only">
+    <BottomSheet
+      open={open}
+      onOpenChange={onOpenChange}
+      title={cafe.name}
+      description={`About ${cafe.name}`}
+      className="md:hidden [&_[data-slot=sheet-description]]:sr-only"
+      footer={
+        <div className="flex gap-2">
+          <button type="button" onClick={onDirections} className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-primary text-[0.9375rem] font-semibold text-primary-foreground">
+            <Navigation className="size-[1.125rem]" aria-hidden="true" /> Get directions
+          </button>
+          <button type="button" className={round} aria-pressed={saved} aria-label={saved ? "Saved" : "Save"} onClick={onSave}>
+            <Heart className={cn("size-5", saved && "fill-current")} aria-hidden="true" />
+          </button>
+          <button type="button" className={round} aria-label="Share" onClick={onShare}>
+            <Share2 className="size-5" aria-hidden="true" />
+          </button>
+        </div>
+      }
+    >
       {/* The sheet pads its content; the details bring their own edges and dividers. */}
       <div className="-mx-5 -mt-3">
         <CafeDetails
@@ -31,12 +56,14 @@ export function MobileInfoSheet({ cafe, definitions, open, onOpenChange, distanc
           definitions={definitions}
           tone="light"
           showName={false}
-          distance={distance}
-          onRequestDistance={onRequestDistance}
-          onOpenMenu={onOpenMenu}
+          distance={null}
+          onRequestDistance={null}
           accuracyReturnPath={accuracyReturnPath(cafe.slug, true)}
           fullPageHref={fullPageHref}
-          actions={<CafeActions touch onDirections={onDirections} onReviews={() => { onOpenChange(false); onOpenReviews(); }} onMenu={cafe.menu.length > 0 ? onOpenMenu : null} />}
+          tabs={{
+            reviews: (active) => <ReviewsPanel slug={cafe.slug} cafeName={cafe.name} active={active && open} />,
+            menu: cafe.menu.length > 0 ? <MenuList menu={cafe.menu} /> : null,
+          }}
         />
       </div>
     </BottomSheet>

@@ -9,15 +9,12 @@ import { Toaster } from "@visita/ui/sonner";
 import { cn } from "@visita/ui/utils";
 import type { DeviceProfile } from "@/lib/splat/device";
 import { splatSrc } from "@/lib/splat/source";
-import { currentPosition, formatDistance, haversineMeters, locationAlreadyAllowed } from "@/lib/venue/distance";
 import { isOpenAt } from "@/lib/venue/hours";
 import type { WalkthroughCafe } from "@/lib/venue/types";
 import { $saved, recordRecent, toggleSaved } from "@/lib/visitor/stores";
 import { useDirections } from "../directions/useDirections";
 import { InfoPanel } from "./InfoPanel";
 import { MobileInfoSheet } from "./MobileInfoSheet";
-import { WalkthroughReviews } from "../reviews/WalkthroughReviews";
-import { MenuSheet } from "../venue/MenuSheet";
 import { SplatViewer, type SplatViewerHandle } from "./SplatViewer";
 
 // PRD 4.2 in one screen: the 3D walkthrough full-screen, a solid info panel
@@ -39,25 +36,10 @@ const glassButton =
 
 export function WalkthroughScreen({ cafe, definitions, profile, onClose, fullPageHref }: Props) {
   const saved = useStore($saved).includes(cafe.slug);
-  const [menuOpen, setMenuOpenState] = useState(false);
-  const [reviewsOpen, setReviewsOpenState] = useState(false);
-  // Opened from the phone details sheet? Then closing Menu or Reviews goes
-  // back to that sheet instead of all the way out to the walkthrough.
-  const backToInfo = useRef(false);
-  const closeChild = (set: (open: boolean) => void) => (open: boolean) => {
-    set(open);
-    if (!open && backToInfo.current) {
-      backToInfo.current = false;
-      setInfoOpen(true);
-    }
-  };
-  const setMenuOpen = closeChild(setMenuOpenState);
-  const setReviewsOpen = closeChild(setReviewsOpenState);
   const [infoOpen, setInfoOpen] = useState(() =>
     typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches && new URLSearchParams(window.location.search).get("walkthrough") === "1",
   );
   const [now, setNow] = useState(() => new Date());
-  const [distance, setDistance] = useState<string | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const viewerRef = useRef<SplatViewerHandle>(null);
   const [stopIndex, setStopIndex] = useState(-1);
@@ -78,7 +60,6 @@ export function WalkthroughScreen({ cafe, definitions, profile, onClose, fullPag
     jumpTimers.current.push(window.setTimeout(() => setJumping(false), 300));
   };
 
-  const hasCoords = cafe.lat !== null && cafe.lng !== null;
   const shareUrl = `${location.origin}/cafe/${cafe.slug}`;
   const venueOpen = isOpenAt(cafe.hours, now);
 
@@ -98,22 +79,6 @@ export function WalkthroughScreen({ cafe, definitions, profile, onClose, fullPag
     media.addEventListener("change", closeSheetOnDesktop);
     return () => media.removeEventListener("change", closeSheetOnDesktop);
   }, []);
-
-  // Show distance without prompting if location was already allowed.
-  const measure = async (prompt: boolean) => {
-    if (!hasCoords) return;
-    if (!prompt && !(await locationAlreadyAllowed())) return;
-    try {
-      const here = await currentPosition();
-      setDistance(formatDistance(haversineMeters(here, { lat: cafe.lat!, lng: cafe.lng! })));
-    } catch {
-      if (prompt) toast("Couldn't get your location. You can allow it in your browser settings.");
-    }
-  };
-  useEffect(() => {
-    void measure(false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cafe.slug]);
 
   const onSave = () => {
     const nowSaved = toggleSaved(cafe.slug);
@@ -152,7 +117,7 @@ export function WalkthroughScreen({ cafe, definitions, profile, onClose, fullPag
       // --panel-w: the details panel's width (BEA-14: 440 px at 1280, 480 px from 1440).
       className="fixed inset-0 z-50 bg-scan md:[--panel-w:22.5rem] lg:[--panel-w:25rem] xl:[--panel-w:27.5rem] min-[90rem]:[--panel-w:30rem]"
       onKeyDown={(e) => {
-        if (e.key === "Escape" && !infoOpen && !menuOpen && !reviewsOpen && !directions.isOpen) onClose();
+        if (e.key === "Escape" && !infoOpen && !directions.isOpen) onClose();
       }}
     >
       <Toaster position="top-center" />
@@ -184,15 +149,7 @@ export function WalkthroughScreen({ cafe, definitions, profile, onClose, fullPag
         {/* PRD: the panel sits on the left, as tall as the screen allows. On
             touch screens it leaves the lower left free for the walking joystick. */}
         <div className="hidden min-h-0 w-[var(--panel-w)] flex-1 items-start md:flex pointer-coarse:max-h-[calc(100%-9rem)]">
-          <InfoPanel
-            cafe={cafe}
-            definitions={definitions}
-            distance={distance}
-            onRequestDistance={hasCoords ? () => void measure(true) : null}
-            onDirections={onDirections}
-            onOpenMenu={() => setMenuOpen(true)}
-            onOpenReviews={() => setReviewsOpen(true)}
-          />
+          <InfoPanel cafe={cafe} definitions={definitions} onDirections={onDirections} />
         </div>
       </div>
 
@@ -219,17 +176,12 @@ export function WalkthroughScreen({ cafe, definitions, profile, onClose, fullPag
         definitions={definitions}
         open={infoOpen}
         onOpenChange={setInfoOpen}
-        distance={distance}
-        onRequestDistance={hasCoords ? () => void measure(true) : null}
         onDirections={() => { setInfoOpen(false); onDirections(); }}
-        onOpenMenu={() => { backToInfo.current = true; setInfoOpen(false); setMenuOpen(true); }}
-        onOpenReviews={() => { backToInfo.current = true; setReviewsOpen(true); }}
+        saved={saved}
+        onSave={onSave}
+        onShare={() => void onShare()}
         fullPageHref={fullPageHref}
       />
-
-      <WalkthroughReviews slug={cafe.slug} cafeName={cafe.name} open={reviewsOpen} onOpenChange={setReviewsOpen} />
-
-      <MenuSheet cafeName={cafe.name} menu={cafe.menu} open={menuOpen} onOpenChange={setMenuOpen} />
 
       {directions.sheet}
     </div>
