@@ -34,6 +34,17 @@ export function rowsFromHours(hours: WeeklyHours | null | undefined): DayRow[] {
   });
 }
 
+/** Whether every day has the same state and times ("Same hours every day"). */
+export function sameEveryDay(rows: DayRow[]): boolean {
+  const [a] = rows;
+  return Boolean(a) && rows.every((r) => r.state === a!.state && (r.state !== "open" || (r.opens === a!.opens && r.closes === a!.closes)));
+}
+
+/** Every day takes this row's state and times. */
+export function copyToAll(rows: DayRow[], from: DayRow): DayRow[] {
+  return rows.map((r) => ({ ...r, state: from.state, opens: from.opens, closes: from.closes, overnight: from.overnight }));
+}
+
 export function hoursFromRows(rows: DayRow[]): WeeklyHours | null {
   const hours: WeeklyHours = {};
   for (const r of rows) {

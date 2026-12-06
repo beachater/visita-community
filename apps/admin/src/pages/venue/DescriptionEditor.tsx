@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { Button } from "@visita/ui/button";
 import { Textarea } from "@visita/ui/textarea";
+import { SaveBar, useReportDirty } from "@/components/SaveBar";
 import { supabase } from "@/lib/supabase";
 import { useVenue } from "./VenueLayout";
 
@@ -11,12 +11,13 @@ import { useVenue } from "./VenueLayout";
 
 export const MAX_DESCRIPTION = 400;
 
-export function DescriptionEditor() {
+export function DescriptionEditor({ onDirty }: { onDirty?: (dirty: boolean) => void }) {
   const { venue, reload } = useVenue();
   const [text, setText] = useState(venue.description ?? "");
   const [saving, setSaving] = useState(false);
   const dirty = text.trim() !== (venue.description ?? "");
   const tooLong = text.trim().length > MAX_DESCRIPTION;
+  useReportDirty(dirty, onDirty);
 
   const save = async () => {
     setSaving(true);
@@ -38,15 +39,11 @@ export function DescriptionEditor() {
       </div>
       <label htmlFor="about-text" className="text-sm text-muted-foreground">In a sentence or two: what's it like, and who is it for?</label>
       <Textarea id="about-text" rows={4} value={text} onChange={(e) => setText(e.target.value)} aria-invalid={tooLong} className="rounded-2xl" />
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <span className={tooLong ? "text-xs font-semibold text-destructive" : "text-xs text-muted-foreground"} aria-live="polite">
-          {text.trim().length} / {MAX_DESCRIPTION} · plain text
-        </span>
-        <Button className="rounded-full" onClick={() => void save()} disabled={!dirty || tooLong || saving}>
-          {saving ? "Saving…" : "Save"}
-        </Button>
-      </div>
+      <span className={tooLong ? "text-xs font-semibold text-destructive" : "text-xs text-muted-foreground"} aria-live="polite">
+        {text.trim().length} / {MAX_DESCRIPTION} · plain text
+      </span>
       <p className="text-sm text-muted-foreground">Goes live right away, like your menu and hours. Visita's team can edit or hide it if it breaks the listing rules.</p>
+      <SaveBar dirty={dirty} saving={saving} disabled={tooLong} onSave={() => void save()} label="Save" note={tooLong ? "Too long to save" : undefined} />
     </section>
   );
 }

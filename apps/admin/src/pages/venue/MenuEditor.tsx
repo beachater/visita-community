@@ -1,24 +1,36 @@
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { ArrowDown, ArrowUp, Camera, Plus, Trash2 } from "lucide-react";
+import { Camera, ChevronRight, Plus, Trash2 } from "lucide-react";
 import type { Json } from "@visita/shared-types";
 import { Button } from "@visita/ui/button";
 import { Input } from "@visita/ui/input";
+import { Label } from "@visita/ui/label";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@visita/ui/sheet";
+import { cn } from "@visita/ui/utils";
+import { NativeSelect } from "@/components/NativeSelect";
+import { SaveBar, useReportDirty } from "@/components/SaveBar";
 import { supabase } from "@/lib/supabase";
 import { scanMenuPhoto } from "@/lib/api";
 import { mergeScan } from "@/lib/menu-scan";
 import { menuFromRows, rowsFromMenu, type MenuRow } from "./menu-form";
+import { groupRows, isBlank, moveRow, movesFor, rowSummary, type Move } from "./menu-list";
 import { useVenue } from "./VenueLayout";
 
-// PRD 4.4: owners edit menu items, prices and sections directly.
+// PRD 4.4: owners edit menu items, prices and sections directly. On phones
+// (2026-12-06) the menu is a list of compact rows grouped by section; tapping
+// a row opens it in a sheet with a Move menu, and a removed item can be
+// brought back with Undo.
 const EMPTY: MenuRow = { name: "", price: "", section: "", note: "" };
 
-export function MenuEditor() {
+const MOVE_LABEL: Record<Move, string> = { up: "Up one", down: "Down one", top: "To the top of its section", bottom: "To the bottom of its section" };
+
+export function MenuEditor({ onDirty }: { onDirty?: (dirty: boolean) => void }) {
   const { venue, reload } = useVenue();
-  const [rows, setRows] = useState<MenuRow[]>(() => (venue.menu.length ? rowsFromMenu(venue.menu) : [{ ...EMPTY }]));
+  const [rows, setRows] = useState<MenuRow[]>(() => rowsFromMenu(venue.menu));
   const [error, setError] = useState<{ row: number; message: string } | null>(null);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const [editing, setEditing] = useState<number | null>(null);
   const [photo, setPhoto] = useState<File | null>(null);
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
@@ -26,6 +38,8 @@ export function MenuEditor() {
   const [scanResult, setScanResult] = useState<string | null>(null);
   const [beforeScan, setBeforeScan] = useState<{ rows: MenuRow[]; dirty: boolean } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  useReportDirty(dirty, onDirty);
+  const busy = scanning || saving;
 
   useEffect(() => {
     if (!photo) { setPhotoUrl(null); return; }
@@ -34,20 +48,45 @@ export function MenuEditor() {
     return () => URL.revokeObjectURL(url);
   }, [photo]);
 
-  const update = (i: number, patch: Partial<MenuRow>) => {
-    setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  const changed = (next: (rs: MenuRow[]) => MenuRow[]) => {
+    setRows(next);
     setDirty(true);
     setBeforeScan(null);
   };
-  const move = (i: number, by: -1 | 1) => {
-    setRows((rs) => {
-      const next = [...rs];
-      const [item] = next.splice(i, 1);
-      next.splice(i + by, 0, item!);
-      return next;
+
+  const update = (i: number, patch: Partial<MenuRow>) => {
+    changed((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+    if (error?.row === i) setError(null);
+  };
+
+  const move = (i: number, where: Move) => {
+    const result = moveRow(rows, i, where);
+    changed(() => result.rows);
+    setEditing(result.index);
+    setError(null);
+  };
+
+  const remove = (i: number) => {
+    const removed = rows[i]!;
+    setEditing(null);
+    setError(null);
+    changed((rs) => rs.filter((_, j) => j !== i));
+    if (isBlank(removed)) return;
+    toast(`${removed.name.trim() || "Item"} removed`, {
+      description: "Select Save menu to make it final.",
+      action: { label: "Undo", onClick: () => changed((rs) => [...rs.slice(0, i), removed, ...rs.slice(i)]) },
     });
-    setDirty(true);
-    setBeforeScan(null);
+  };
+
+  const add = () => {
+    changed((rs) => [...rs, { ...EMPTY }]);
+    setEditing(rows.length);
+  };
+
+  // A new item left empty goes away when the sheet closes.
+  const close = () => {
+    if (editing !== null && rows[editing] && isBlank(rows[editing]!)) setRows((rs) => rs.filter((_, j) => j !== editing));
+    setEditing(null);
   };
 
   const readPhoto = async () => {
@@ -80,6 +119,7 @@ export function MenuEditor() {
     const result = menuFromRows(rows);
     if (!result.ok) {
       setError({ row: result.row, message: result.error });
+      setEditing(result.row);
       return;
     }
     setError(null);
@@ -97,13 +137,18 @@ export function MenuEditor() {
     await reload();
   };
 
+  const current = editing === null ? null : rows[editing];
+  const moves = editing === null || !current ? [] : movesFor(rows, editing);
+  const groups = groupRows(rows);
+  const sections = [...new Set(rows.map((r) => r.section.trim()).filter(Boolean))];
+
   return (
     <section aria-labelledby="menu-h" className="grid gap-3">
       <div>
         <h2 id="menu-h" className="text-lg font-semibold">
           Menu
         </h2>
-        <p className="text-sm text-muted-foreground">Prices are in pesos. Leave a price blank if it varies. Sections group items, like "Coffee" or "Pastries".</p>
+        <p className="text-sm text-muted-foreground">Prices are in pesos. Leave a price blank if it varies. Sections group items, like "Coffee" or "Pastries". Tap an item to change it.</p>
       </div>
       <div className="grid gap-3 rounded-card border bg-card p-4 sm:p-5">
         <div>
@@ -141,62 +186,107 @@ export function MenuEditor() {
           </Button>
         )}
       </div>
-      <div className="grid gap-2">
-        <div className="hidden grid-cols-[1fr_6rem_9rem_1fr_6.5rem] gap-2 px-1 text-xs font-medium text-muted-foreground md:grid">
-          <span>Item</span>
-          <span>Price (₱)</span>
-          <span>Section</span>
-          <span>Note</span>
-          <span className="sr-only">Actions</span>
+
+      {rows.length === 0 && <p className="rounded-card border border-dashed bg-card p-6 text-center text-muted-foreground">No menu items yet. Add them one by one or from a photo.</p>}
+      {groups.map((g) => (
+        <div key={g.section || "-"} className="grid gap-1.5">
+          <h3 className="px-1 text-xs font-bold tracking-[0.08em] text-muted-foreground uppercase">
+            {g.section || "No section"} · {g.items.length}
+          </h3>
+          <ul className="divide-y overflow-hidden rounded-card border bg-card shadow-card">
+            {g.items.map(({ row, index }) => {
+              const { name, price } = rowSummary(row);
+              return (
+                <li key={index}>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => setEditing(index)}
+                    className={cn(
+                      "flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left hover:bg-muted disabled:opacity-60",
+                      error?.row === index && "bg-destructive/10",
+                    )}
+                  >
+                    <span className="grid min-w-0 flex-1">
+                      <span className="truncate">
+                        <span className={cn("font-medium", !row.name.trim() && "text-muted-foreground")}>{name}</span>
+                        {price && <span className="text-muted-foreground"> · {price}</span>}
+                      </span>
+                      {row.note.trim() && <span className="truncate text-sm text-muted-foreground">{row.note.trim()}</span>}
+                      {error?.row === index && <span role="alert" className="text-sm text-destructive">{error.message}</span>}
+                    </span>
+                    <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
         </div>
-        {rows.map((r, i) => (
-          <div key={i} className={`grid gap-2 rounded-lg p-1 md:grid-cols-[1fr_6rem_9rem_1fr_6.5rem] ${error?.row === i ? "bg-destructive/10" : ""}`}>
-            <Input aria-label={`Item ${i + 1} name`} placeholder="Latte" value={r.name} disabled={scanning || saving} onChange={(e) => update(i, { name: e.target.value })} />
-            <Input aria-label={`Item ${i + 1} price`} inputMode="decimal" placeholder="140" value={r.price} disabled={scanning || saving} onChange={(e) => update(i, { price: e.target.value })} />
-            <Input aria-label={`Item ${i + 1} section`} placeholder="Coffee" value={r.section} disabled={scanning || saving} onChange={(e) => update(i, { section: e.target.value })} list="menu-sections" />
-            <Input aria-label={`Item ${i + 1} note`} placeholder="Iced +₱20" value={r.note} disabled={scanning || saving} onChange={(e) => update(i, { note: e.target.value })} />
-            <div className="flex gap-1">
-              <Button variant="ghost" size="icon-sm" aria-label={`Move item ${i + 1} up`} disabled={i === 0 || scanning || saving} onClick={() => move(i, -1)}>
-                <ArrowUp />
-              </Button>
-              <Button variant="ghost" size="icon-sm" aria-label={`Move item ${i + 1} down`} disabled={i === rows.length - 1 || scanning || saving} onClick={() => move(i, 1)}>
-                <ArrowDown />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label={`Remove item ${i + 1}`}
-                disabled={scanning || saving}
-                onClick={() => {
-                  setRows((rs) => rs.filter((_, j) => j !== i));
-                  setDirty(true);
-                  setBeforeScan(null);
-                }}
-              >
-                <Trash2 />
-              </Button>
+      ))}
+
+      <Button variant="outline" className="w-fit" disabled={busy} onClick={add}>
+        <Plus /> Add item
+      </Button>
+
+      <SaveBar dirty={dirty} saving={saving} disabled={scanning} onSave={() => void save()} label="Save menu" />
+
+      <Sheet open={current != null} onOpenChange={(open) => !open && close()}>
+        <SheetContent side="bottom" className="max-h-[85dvh] gap-0 overflow-y-auto rounded-t-[var(--radius-card)] border-0 p-0" style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
+          {current && editing !== null && (
+            <div className="mx-auto grid w-full max-w-lg gap-4 p-5 pt-6">
+              <div className="grid gap-1 pr-10">
+                <SheetTitle className="text-lg">{current.name.trim() ? "Edit item" : "New item"}</SheetTitle>
+                <SheetDescription>Changes show in the list right away. Save the menu when you're done.</SheetDescription>
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="mi-name">Name</Label>
+                <Input id="mi-name" placeholder="Latte" value={current.name} onChange={(e) => update(editing, { name: e.target.value })} className="h-11" />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="grid gap-1.5">
+                  <Label htmlFor="mi-price">Price (₱)</Label>
+                  <Input id="mi-price" inputMode="decimal" placeholder="140" value={current.price} onChange={(e) => update(editing, { price: e.target.value })} className="h-11" />
+                </div>
+                <div className="grid gap-1.5">
+                  <Label htmlFor="mi-section">Section</Label>
+                  <Input id="mi-section" placeholder="Coffee" value={current.section} onChange={(e) => update(editing, { section: e.target.value })} list="menu-sections" className="h-11" />
+                  <datalist id="menu-sections">
+                    {sections.map((s) => (
+                      <option key={s} value={s} />
+                    ))}
+                  </datalist>
+                </div>
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="mi-note">Note (optional)</Label>
+                <Input id="mi-note" placeholder="Iced +₱20" value={current.note} onChange={(e) => update(editing, { note: e.target.value })} className="h-11" />
+              </div>
+              {error?.row === editing && (
+                <p role="alert" className="text-sm text-destructive">
+                  {error.message}
+                </p>
+              )}
+              {moves.length > 0 && (
+                <div className="grid gap-1.5">
+                  <Label htmlFor="mi-move">Move</Label>
+                  <NativeSelect id="mi-move" value="" onChange={(e) => e.target.value && move(editing, e.target.value as Move)}>
+                    <option value="">Choose where…</option>
+                    {moves.map((m) => (
+                      <option key={m} value={m}>{MOVE_LABEL[m]}</option>
+                    ))}
+                  </NativeSelect>
+                </div>
+              )}
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <Button variant="ghost" className="text-destructive hover:text-destructive" onClick={() => remove(editing)}>
+                  <Trash2 aria-hidden="true" /> Remove item
+                </Button>
+                <Button onClick={close}>Done</Button>
+              </div>
             </div>
-            {error?.row === i && (
-              <p role="alert" className="text-sm text-destructive md:col-span-5">
-                {error.message}
-              </p>
-            )}
-          </div>
-        ))}
-        <datalist id="menu-sections">
-          {[...new Set(rows.map((r) => r.section.trim()).filter(Boolean))].map((s) => (
-            <option key={s} value={s} />
-          ))}
-        </datalist>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <Button variant="outline" disabled={scanning || saving} onClick={() => { setRows((rs) => [...rs, { ...EMPTY }]); setDirty(true); setBeforeScan(null); }}>
-          <Plus /> Add item
-        </Button>
-        <Button onClick={save} disabled={saving || scanning || !dirty}>
-          {saving ? "Saving…" : "Save menu"}
-        </Button>
-      </div>
+          )}
+        </SheetContent>
+      </Sheet>
     </section>
   );
 }
