@@ -1,12 +1,11 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
-import { CONTENT_PREVIEW, POST_TYPE_LABEL, SAMPLE_POSTS, postDate } from "../../lib/content/preview";
+import { POST_TONE, POST_TYPE_LABEL, excerptOf, loadPosts, postDate, readingMinutes } from "../../lib/content/blog";
 
 // The Visita blog (approved 2026-12-06, board BlogIndex): local guides, cafe
-// spotlights and the monthly round-up. UI first: sample posts, local dev only.
+// spotlights and the monthly round-up, written in Admin › Blog.
 export const prerender = false;
-if (!CONTENT_PREVIEW) return Astro.rewrite("/404");
-const [featured, ...rest] = SAMPLE_POSTS;
+const [featured, ...rest] = await loadPosts();
 ---
 
 <BaseLayout title="Blog" description="Guides to Cagayan de Oro's cafes, from people who've been inside.">
@@ -15,30 +14,35 @@ const [featured, ...rest] = SAMPLE_POSTS;
       <h1 class="text-4xl leading-[1.05] sm:text-5xl">The Visita blog</h1>
       <p class="text-muted-foreground sm:text-lg">Guides to Cagayan de Oro's cafes, from people who've been inside.</p>
     </header>
+    {!featured && (
+      <p class="rounded-card bg-card p-6 text-muted-foreground shadow-card">The first guides are on their way. Meanwhile, <a href="/explore" class="font-semibold text-primary hover:underline">explore the cafes</a> or see <a href="/events" class="font-semibold text-primary hover:underline">what's on</a>.</p>
+    )}
     {featured && (
       <a href={`/blog/${featured.slug}`} class="grid overflow-hidden rounded-card bg-card shadow-card transition-transform hover:-translate-y-0.5 md:grid-cols-[1.3fr_1fr]">
-        <span class="min-h-52 md:min-h-72" style={`background:${featured.tone}`} aria-hidden="true"></span>
+        <span class="min-h-52 md:min-h-72" style={`background:${POST_TONE[featured.type]}`} aria-hidden="true"></span>
         <span class="grid content-center gap-2.5 p-6 md:p-8">
           <span class="text-xs font-bold tracking-[0.1em] text-primary uppercase">{POST_TYPE_LABEL[featured.type]}</span>
           <b class="font-display text-3xl leading-tight">{featured.title}</b>
-          <span class="text-muted-foreground">{featured.excerpt}</span>
-          <span class="text-xs text-muted-foreground">By {featured.author} · {postDate(featured.published_at)} · {featured.minutes} min read</span>
+          <span class="text-muted-foreground">{excerptOf(featured)}</span>
+          <span class="text-xs text-muted-foreground">By {featured.author} · {postDate(featured.published_at)} · {readingMinutes(featured.body)} min read</span>
         </span>
       </a>
     )}
-    <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {rest.map((p) => (
-        <li>
-          <a href={`/blog/${p.slug}`} class="grid h-full overflow-hidden rounded-card bg-card shadow-card transition-transform hover:-translate-y-0.5">
-            <span class="h-40" style={`background:${p.tone}`} aria-hidden="true"></span>
-            <span class="grid content-start gap-1.5 p-4">
-              <span class="text-xs font-bold tracking-[0.1em] text-primary uppercase">{POST_TYPE_LABEL[p.type]}</span>
-              <b class="text-lg leading-snug">{p.title}</b>
-              <span class="text-sm text-muted-foreground">{p.excerpt}</span>
-            </span>
-          </a>
-        </li>
-      ))}
-    </ul>
+    {rest.length > 0 && (
+      <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {rest.map((p) => (
+          <li>
+            <a href={`/blog/${p.slug}`} class="grid h-full overflow-hidden rounded-card bg-card shadow-card transition-transform hover:-translate-y-0.5">
+              <span class="h-40" style={`background:${POST_TONE[p.type]}`} aria-hidden="true"></span>
+              <span class="grid content-start gap-1.5 p-4">
+                <span class="text-xs font-bold tracking-[0.1em] text-primary uppercase">{POST_TYPE_LABEL[p.type]}</span>
+                <b class="text-lg leading-snug">{p.title}</b>
+                <span class="text-sm text-muted-foreground">{excerptOf(p)}</span>
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    )}
   </main>
 </BaseLayout>

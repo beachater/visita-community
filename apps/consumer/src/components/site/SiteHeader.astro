@@ -3,8 +3,7 @@ import { Menu, X } from "lucide-react";
 import { buttonVariants } from "@visita/ui/button";
 import { cn } from "@visita/ui/utils";
 import AccountMenu from "./AccountMenu.astro";
-import { PRIMARY_NAV, isCurrent, loginHref, pagePath } from "./nav";
-import { CONTENT_PREVIEW, PREVIEW_NAV } from "../../lib/content/preview";
+import { MENU_NAV, PRIMARY_NAV, isCurrent, loginHref, pagePath } from "./nav";
 
 // Zero-JS header: links are plain anchors and the mobile menu is a native
 // <dialog> opened by a few lines of script, so no framework ships to every page.
@@ -13,10 +12,7 @@ const path = Astro.url.pathname;
 const here = pagePath(path);
 interface Props { map?: boolean }
 const { map = false } = Astro.props;
-// Events and Blog join the header in local dev (UI first, approved 2026-12-06).
-const NAV = CONTENT_PREVIEW ? PREVIEW_NAV : PRIMARY_NAV;
-// The phone menu keeps About (on computers it moved to the footer).
-const MENU_NAV = CONTENT_PREVIEW ? [...PREVIEW_NAV, { href: "/about", label: "About" }] : PRIMARY_NAV;
+const NAV = PRIMARY_NAV;
 ---
 
 <!-- One header everywhere (approved split header): phones get separate chips

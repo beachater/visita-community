@@ -1,10 +1,10 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { cn } from "@visita/ui/utils";
 import { eventRange } from "@/lib/venue/events";
-import { filterEvents, KIND_LABEL, sampleEvents, type CityEvent, type EventFilter } from "@/lib/content/preview";
+import { filterEvents, KIND_LABEL, type CityEvent, type EventFilter } from "@/lib/content/events";
 
 // Events in CDO (approved 2026-12-06, board EvDesktop): every cafe event on
-// one page, filtered by when or what. Sample data in local dev.
+// one page, filtered by when or what. Events come from the page (venue_events).
 
 const FILTERS: { id: EventFilter; label: string }[] = [
   { id: "week", label: "This week" },
@@ -19,10 +19,12 @@ const TONE: Record<CityEvent["kind"], string> = { music: "bg-[#3A5A40]", promo: 
 const dayNum = new Intl.DateTimeFormat("en-US", { day: "numeric", timeZone: "Asia/Manila" });
 const dayName = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", timeZone: "Asia/Manila" });
 
-export function EventsBrowser() {
+export function EventsBrowser({ events }: { events: CityEvent[] }) {
   const [filter, setFilter] = useState<EventFilter>("month");
-  const all = useMemo(() => sampleEvents(), []);
-  const shown = filterEvents(all, filter);
+  const shown = filterEvents(events, filter);
+  if (events.length === 0) {
+    return <p className="rounded-card bg-card p-6 text-muted-foreground shadow-card">No events coming up yet. Check back soon: cafes post open mics, promos and meetups here.</p>;
+  }
   return (
     <div className="grid gap-5">
       <div role="group" aria-label="Show events" className="flex flex-wrap gap-2">

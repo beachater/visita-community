@@ -5,6 +5,7 @@ import { Button } from "@visita/ui/button";
 import { Input } from "@visita/ui/input";
 import { Label } from "@visita/ui/label";
 import { Textarea } from "@visita/ui/textarea";
+import { NativeSelect } from "@/components/NativeSelect";
 import { PHONE_ICON_SM, PHONE_SM } from "@/components/touch";
 import { setEventPhoto } from "@/lib/api";
 import { CONSUMER_URL, supabase } from "@/lib/supabase";
@@ -12,7 +13,15 @@ import { eventWhen, isoToManilaInput, manilaInputToIso } from "./event-time";
 import { useVenue } from "./VenueLayout";
 
 // PRD 4.4 events and promotions. Visitors see current and upcoming ones on
-// the cafe page and in the walkthrough.
+// the cafe page, in the walkthrough and on the Events page (by type).
+
+type EventKind = "music" | "promo" | "contest" | "community";
+const KINDS: { id: EventKind; label: string }[] = [
+  { id: "music", label: "Music" },
+  { id: "promo", label: "Promo" },
+  { id: "contest", label: "Contest" },
+  { id: "community", label: "Community" },
+];
 
 interface EventRow {
   id: string;
@@ -21,6 +30,7 @@ interface EventRow {
   starts_at: string;
   ends_at: string;
   photo_url: string | null;
+  kind: string;
 }
 
 interface Draft {
@@ -29,6 +39,7 @@ interface Draft {
   description: string;
   starts: string;
   ends: string;
+  kind: EventKind;
 }
 
 const range = (e: EventRow) => {
@@ -62,7 +73,7 @@ function EventForm({ draft, onClose, onSaved }: { draft: Draft; onClose: () => v
     if (ends <= starts) return setError("It has to end after it starts.");
     setError(null);
     setSaving(true);
-    const fields = { title: d.title.trim(), description: d.description.trim() || null, starts_at: starts, ends_at: ends };
+    const fields = { title: d.title.trim(), description: d.description.trim() || null, starts_at: starts, ends_at: ends, kind: d.kind };
     const result = d.id
       ? await supabase.from("venue_events").update(fields).eq("id", d.id).select("id").single()
       : await supabase.from("venue_events").insert({ venue_id: venue.id, ...fields }).select("id").single();
@@ -88,6 +99,16 @@ function EventForm({ draft, onClose, onSaved }: { draft: Draft; onClose: () => v
       <div className="grid gap-1.5">
         <Label htmlFor="ev-title">Title</Label>
         <Input id="ev-title" value={d.title} maxLength={120} onChange={(e) => setD({ ...d, title: e.target.value })} placeholder="Open mic night" />
+      </div>
+      <div className="grid gap-1.5">
+        <Label htmlFor="ev-kind">Type</Label>
+        <NativeSelect id="ev-kind" value={d.kind} onChange={(e) => setD({ ...d, kind: e.target.value as EventKind })} wrapperClassName="sm:w-60">
+          {KINDS.map((k) => (
+            <option key={k.id} value={k.id}>
+              {k.label}
+            </option>
+          ))}
+        </NativeSelect>
       </div>
       <div className="grid gap-1.5">
         <Label htmlFor="ev-desc">Details (optional)</Label>
@@ -147,7 +168,7 @@ export function EventsEditor() {
   const load = useCallback(async () => {
     const { data } = await supabase
       .from("venue_events")
-      .select("id, title, description, starts_at, ends_at, photo_url")
+      .select("id, title, description, starts_at, ends_at, photo_url, kind")
       .eq("venue_id", venue.id)
       .order("starts_at", { ascending: false })
       .limit(50);
@@ -169,7 +190,7 @@ export function EventsEditor() {
   const blank = (): Draft => {
     const start = new Date(Date.now() + 86_400_000);
     start.setUTCMinutes(0, 0, 0);
-    return { id: null, title: "", description: "", starts: isoToManilaInput(start.toISOString()), ends: isoToManilaInput(new Date(start.getTime() + 3 * 3_600_000).toISOString()) };
+    return { id: null, title: "", description: "", kind: "community", starts: isoToManilaInput(start.toISOString()), ends: isoToManilaInput(new Date(start.getTime() + 3 * 3_600_000).toISOString()) };
   };
 
   return (
@@ -196,7 +217,7 @@ export function EventsEditor() {
               <div className="flex min-w-0 gap-3">
                 {e.photo_url && <img src={`${CONSUMER_URL}/assets/${e.photo_url}`} alt="" className="size-16 shrink-0 rounded-lg object-cover" loading="lazy" />}
                 <div className="min-w-0">
-                  <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">{WHEN_LABEL[when]}</p>
+                  <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">{WHEN_LABEL[when]} · {KINDS.find((k) => k.id === e.kind)?.label ?? "Community"}</p>
                   <p className="font-medium">{e.title}</p>
                   <p className="text-sm text-muted-foreground">{range(e)}</p>
                   {e.description && <p className="mt-1 line-clamp-2 text-sm">{e.description}</p>}
@@ -221,7 +242,7 @@ export function EventsEditor() {
                       size="sm"
                       className={PHONE_SM}
                       onClick={() =>
-                        setDraft({ id: e.id, title: e.title, description: e.description ?? "", starts: isoToManilaInput(e.starts_at), ends: isoToManilaInput(e.ends_at) })
+                        setDraft({ id: e.id, title: e.title, description: e.description ?? "", kind: (KINDS.some((k) => k.id === e.kind) ? e.kind : "community") as EventKind, starts: isoToManilaInput(e.starts_at), ends: isoToManilaInput(e.ends_at) })
                       }
                     >
                       Edit

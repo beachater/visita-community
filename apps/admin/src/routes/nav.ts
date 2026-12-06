@@ -52,6 +52,7 @@ const ADMIN: NavItem[] = [
   { to: "/admin/reviews", label: "Reviews", icon: "moderation" },
   { to: "/admin/points", label: "Points", icon: "points" },
   { to: "/admin/vouchers", label: "Vouchers (test)", icon: "vouchers" },
+  { to: "/admin/blog", label: "Blog", icon: "blog" },
   { to: "/admin/settings", label: "Settings", icon: "settings" },
 ];
 
@@ -108,6 +109,7 @@ export const ADMIN_GROUPS: { label: string; items: AdminItem[] }[] = [
       { to: "/admin/venues", label: "Venues", icon: "venues" },
       { to: "/admin/amenity-catalog", label: "Amenities & filters", icon: "catalog" },
       { to: "/admin/billing", label: "Billing", icon: "billing" },
+      { to: "/admin/blog", label: "Blog", icon: "blog" },
     ],
   },
   {

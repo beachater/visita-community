@@ -2,38 +2,45 @@
 import { ChevronLeft } from "lucide-react";
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import CafeCardInline from "../../components/content/CafeCardInline.astro";
-import { CONTENT_PREVIEW, POST_TYPE_LABEL, findPost, postDate } from "../../lib/content/preview";
+import { POST_TONE, POST_TYPE_LABEL, excerptOf, loadCafeCards, loadPost, parseBody, postDate, postJsonLd, readingMinutes } from "../../lib/content/blog";
 
 // One blog post (approved 2026-12-06, board BlogPost): first-hand author line,
-// and a live card for every cafe it mentions. UI first: sample posts.
+// and a live card (today's hours, top facts, Step inside) for every cafe it
+// mentions with [cafe: slug].
 export const prerender = false;
-const post = CONTENT_PREVIEW ? findPost(Astro.params.slug ?? "") : undefined;
+const post = await loadPost(Astro.params.slug ?? "");
 if (!post) return Astro.rewrite("/404");
-const card = (slug: string) => post.cafes.find((c) => c.slug === slug || c.slug.startsWith(slug));
+const blocks = parseBody(post.body);
+const cards = await loadCafeCards(post.venue_ids);
+const card = (slug: string) => cards.find((c) => c.slug === slug);
+const jsonLd = JSON.stringify(postJsonLd(post, Astro.url.href)).replace(/</g, "\\u003c");
 ---
 
-<BaseLayout title={post.title} description={post.excerpt}>
+<BaseLayout title={post.title} description={excerptOf(post)}>
+  <script slot="head" type="application/ld+json" set:html={jsonLd} />
   <main class="mx-auto grid max-w-3xl gap-5 px-4 pt-6 pb-12 md:pt-10">
     <a href="/blog" class="inline-flex w-fit items-center gap-1 text-sm font-semibold text-primary hover:underline"><ChevronLeft className="size-4" aria-hidden="true" /> Blog</a>
     <p class="text-xs font-bold tracking-[0.1em] text-primary uppercase">{POST_TYPE_LABEL[post.type]}</p>
     <h1 class="text-4xl leading-[1.05] sm:text-5xl">{post.title}</h1>
-    <p class="flex items-center gap-2.5 text-sm text-muted-foreground">
+    <p class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-muted-foreground">
       <span class="grid size-8 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground" aria-hidden="true">{post.author.charAt(0)}</span>
-      By {post.author} · {post.visited} · {postDate(post.published_at)} · {post.minutes} min read
+      By {post.author}{post.visited ? ` · ${post.visited}` : ""} · {postDate(post.published_at)} · {readingMinutes(post.body)} min read
     </p>
-    <div class="h-56 rounded-card sm:h-80" style={`background:${post.tone}`} aria-hidden="true"></div>
+    <div class="h-56 rounded-card sm:h-80" style={`background:${POST_TONE[post.type]}`} aria-hidden="true"></div>
     <article class="grid gap-4 text-[1.0625rem] leading-[1.75]">
-      {post.body.map((b) =>
+      {blocks.map((b) =>
         b.type === "h2" ? <h2 class="mt-3 font-display text-2xl leading-tight sm:text-[1.75rem]">{b.text}</h2>
         : b.type === "p" ? <p>{b.text}</p>
         : card(b.slug) && <CafeCardInline cafe={card(b.slug)!} />,
       )}
     </article>
-    <aside class="mt-4 grid gap-3 rounded-card bg-card p-5 shadow-card">
-      <h2 class="font-display text-lg">Cafes in this post</h2>
-      <ul class="flex flex-wrap gap-2">
-        {post.cafes.map((c) => <li><a href={`/cafe/${c.slug}`} class="inline-flex h-9 items-center rounded-full bg-accent px-3.5 text-sm font-semibold text-primary hover:bg-mist/60">{c.name}</a></li>)}
-      </ul>
-    </aside>
+    {cards.length > 0 && (
+      <aside class="mt-4 grid gap-3 rounded-card bg-card p-5 shadow-card">
+        <h2 class="font-display text-lg">Cafes in this post</h2>
+        <ul class="flex flex-wrap gap-2">
+          {cards.map((c) => <li><a href={`/cafe/${c.slug}`} class="inline-flex h-9 items-center rounded-full bg-accent px-3.5 text-sm font-semibold text-primary hover:bg-mist/60">{c.name}</a></li>)}
+        </ul>
+      </aside>
+    )}
   </main>
 </BaseLayout>
