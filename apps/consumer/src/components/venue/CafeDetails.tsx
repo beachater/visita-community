@@ -47,8 +47,10 @@ interface Props {
   onClose?: () => void;
   distance: string | null;
   onRequestDistance: (() => void) | null;
-  actions: ReactNode;
-  onOpenMenu: () => void;
+  /** Buttons under the header; omitted where the panel has a bottom bar instead. */
+  actions?: ReactNode;
+  /** "See full menu" under the menu preview (untabbed panels only). */
+  onOpenMenu?: () => void;
   /** Where sign-in returns to from "Help keep this accurate". */
   accuracyReturnPath: string;
   /** Link to the cafe's own page; omitted where you're already on it. */
@@ -221,7 +223,7 @@ export function CafeDetails({ cafe, definitions, tone, showName = true, onClose,
       </header>
 
       {/* 2. What can I do? (On the map this starts with the 3D view.) */}
-      <div>{actions}</div>
+      {actions && <div>{actions}</div>}
 
       {tabs && <DetailTabs value={tab} onChange={setTab} hasMenu={tabs.menu !== null} tone={tone} />}
       {tabs && tab === "reviews" && tabs.reviews(true)}

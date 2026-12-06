@@ -70,6 +70,12 @@ export default defineConfig({
         "sonner",
         "playcanvas",
         "playcanvas/scripts/esm/camera-controls.mjs",
+        // The map's libraries: found late otherwise (first map load), which
+        // left the map blank on localhost until a restart.
+        "maplibre-gl",
+        "pmtiles",
+        "@protomaps/basemaps",
+        "@vis.gl/react-google-maps",
       ],
     },
   },
