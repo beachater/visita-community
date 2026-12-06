@@ -22,6 +22,8 @@ import { BillingList } from "@/pages/admin/billing/BillingList";
 import { VenueBilling } from "@/pages/admin/billing/VenueBilling";
 import { Moderation } from "@/pages/admin/Moderation";
 import { Settings } from "@/pages/admin/Settings";
+import { Blog } from "@/pages/admin/Blog";
+import { CONTENT_PREVIEW } from "@/lib/content/preview";
 import { Points } from "@/pages/admin/Points";
 import { Vouchers } from "@/pages/admin/Vouchers";
 import { Rewards } from "@/pages/venue/Rewards";
@@ -153,6 +155,7 @@ export function App() {
             <Route path="admin/amenity-catalog" element={<RequireAdmin><AmenityCatalog /></RequireAdmin>} />
             <Route path="admin/reviews" element={<RequireAdmin><Moderation /></RequireAdmin>} />
             <Route path="admin/settings" element={<RequireAdmin><Settings /></RequireAdmin>} />
+            {CONTENT_PREVIEW && <Route path="admin/blog" element={<RequireAdmin><Blog /></RequireAdmin>} />}
             <Route path="admin/points" element={<RequireAdmin><Points /></RequireAdmin>} />
             <Route path="admin/vouchers" element={<RequireAdmin><Vouchers /></RequireAdmin>} />
             <Route path="*" element={<Navigate to="/" replace />} />

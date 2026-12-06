@@ -14,6 +14,9 @@ export const prerender = true;
  *   - the licence a venue grants over its scan, and what happens on cancellation
  *   - liability limits enforceable under Philippine law
  */
+import { siteContact } from "../lib/site-contact/preview";
+// Contact details: from the admin once that's built (UI first, 2026-12-06).
+const contact = siteContact();
 ---
 
 <BaseLayout title="Terms of use" description="The terms for using Visita, as a visitor or as a venue owner.">
@@ -73,7 +76,7 @@ export const prerender = true;
       <p>These terms are governed by the laws of the Republic of the Philippines, with venue in the courts of Cagayan de Oro City.</p>
 
       <h2>11. Contact</h2>
-      <p>Questions about these terms: <strong>hello@visita.today</strong>.</p>
+      <p>Questions about these terms: <strong>{contact.email}</strong>.</p>
     </div>
   </main>
 </BaseLayout>

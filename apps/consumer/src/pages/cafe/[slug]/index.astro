@@ -9,6 +9,8 @@ import { OccupancyPill } from "../../../components/venue/OccupancyPill";
 import { CafeWalkthrough } from "../../../components/walkthrough/CafeWalkthrough";
 import { AccuracyCheck } from "../../../components/venue/AccuracyCheck";
 import { HoursFold } from "../../../components/venue/HoursFold";
+import { CheckInCard } from "../../../components/visits/CheckInCard";
+import { VISITS_PREVIEW } from "../../../lib/visits/preview";
 import { CafePageActions } from "../../../components/venue/CafePageActions";
 import { CafeBottomBar } from "../../../components/venue/CafeBottomBar";
 import { FactGroups } from "../../../components/venue/FactGroups";
@@ -105,8 +107,9 @@ const title = "font-display text-[1.1875rem] leading-tight sm:text-[1.375rem]";
       </div>
 
       <!-- Hours, folded: open or closed first, the week on tap (approved 2026-12-06). -->
-      <div class:list={[card, "card-part max-sm:p-4"]}>
+      <div class:list={[card, "card-part grid gap-3 max-sm:p-4"]}>
         <HoursFold client:load hours={hours} fullDayNames />
+        {VISITS_PREVIEW && <CheckInCard client:load slug={cafe.slug} />}
       </div>
 
       {cafe.description && (

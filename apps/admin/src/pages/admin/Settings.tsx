@@ -3,6 +3,8 @@ import { toast } from "sonner";
 import { Button } from "@visita/ui/button";
 import { Switch } from "@visita/ui/switch";
 import { supabase } from "@/lib/supabase";
+import { CONTENT_PREVIEW } from "@/lib/content/preview";
+import { ContactSettings } from "./ContactSettings";
 
 // Platform settings: switches that change the visitor site without a deploy.
 // One row in platform_settings; everyone reads it, only admins can change it.
@@ -136,6 +138,7 @@ export function Settings() {
           <p className="text-xs text-muted-foreground">Last changed {when(settings.updated_at)}</p>
         </section>
       )}
+      {CONTENT_PREVIEW && <ContactSettings />}
     </div>
   );
 }

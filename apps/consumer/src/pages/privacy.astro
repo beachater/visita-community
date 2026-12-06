@@ -18,6 +18,9 @@ export const prerender = true;
  * Several statements are commitments the product must keep (consent gating
  * of usage stats, location staying on the device, the response window).
  */
+import { siteContact } from "../lib/site-contact/preview";
+// Contact details: from the admin once that's built (UI first, 2026-12-06).
+const contact = siteContact();
 ---
 
 <BaseLayout title="Privacy policy" description="How Visita handles personal data under the Philippine Data Privacy Act of 2012 (RA 10173).">
@@ -29,7 +32,7 @@ export const prerender = true;
       <h2>1. Who we are</h2>
       <p>
         Visita is a cafe discovery service in Cagayan de Oro, Philippines. Under RA 10173 we are the personal information controller for the data described here.
-        Our registered business name and address will be published here once registration is complete. Data protection contact: <strong>privacy@visita.today</strong>.
+        Our registered business name and address will be published here once registration is complete. Data protection contact: <strong>{contact.privacyEmail}</strong>.
       </p>
 
       <h2>2. What we collect, and why</h2>
@@ -131,7 +134,7 @@ export const prerender = true;
         <li><strong>To damages</strong> for harm caused by inaccurate, incomplete or unlawfully obtained data.</li>
       </ul>
       <p>
-        Email <strong>privacy@visita.today</strong> with enough detail for us to find the data. We aim to reply within 15 working days. If you're not satisfied, you can
+        Email <strong>{contact.privacyEmail}</strong> with enough detail for us to find the data. We aim to reply within 15 working days. If you're not satisfied, you can
         complain to the <a href="https://privacy.gov.ph" rel="noopener">National Privacy Commission</a>.
       </p>
 

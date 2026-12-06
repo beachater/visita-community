@@ -8,7 +8,7 @@ import type { ClaimSummary } from "./home";
 export type NavIcon =
   | "cafe" | "overview" | "listing" | "events" | "reviews" | "analytics" | "billing"
   | "claims" | "claim" | "approvals" | "venues" | "demand" | "amenities" | "catalog" | "reports" | "moderation" | "settings"
-  | "points" | "vouchers" | "rewards";
+  | "points" | "vouchers" | "rewards" | "blog";
 
 export interface NavItem {
   to: string;

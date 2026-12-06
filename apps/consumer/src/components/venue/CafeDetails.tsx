@@ -9,6 +9,8 @@ import { formatPhp, scanDate } from "@/lib/venue/scan";
 import { $saved, toggleSaved } from "@/lib/visitor/stores";
 import { AccuracyCheck } from "./AccuracyCheck";
 import { HoursFold } from "./HoursFold";
+import { CheckInCard } from "../visits/CheckInCard";
+import { VISITS_PREVIEW } from "@/lib/visits/preview";
 import { EventList } from "./EventList";
 import { FactGroups } from "./FactGroups";
 import { OccupancyPill } from "./OccupancyPill";
@@ -234,6 +236,9 @@ export function CafeDetails({ cafe, definitions, tone, showName = true, onClose,
       <div className={cn("grid gap-5", tabs && ["[&>*+*]:border-t [&>*+*]:pt-5", dark ? "[&>*+*]:border-white/15" : "[&>*+*]:border-accent"])}>
       {/* Hours, folded: open or closed first, the week on tap. */}
       <HoursFold hours={cafe.hours} tone={tone} />
+
+      {/* Check in (UI first, approved 2026-12-06): local dev, sample numbers. */}
+      {VISITS_PREVIEW && <CheckInCard slug={cafe.slug} tone={tone} />}
 
       {/* The cafe's own words, right after the room; marked as theirs. */}
       {cafe.description && (
