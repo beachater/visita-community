@@ -1,3 +1,4 @@
+import { prefersReducedMotion, usePresence } from "@/lib/motion";
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import type * as PC from "playcanvas";
 import type { CameraControls } from "playcanvas/scripts/esm/camera-controls.mjs";
@@ -35,7 +36,11 @@ export interface SplatViewerProps {
   experience?: ScanExperience | null;
 }
 
-export interface SplatViewerHandle { goTo(pose: ScanPose): void }
+export interface SplatViewerHandle {
+  goTo(pose: ScanPose): void;
+  /** Move behind a quick fade to navy and back (tour stops, floors): never an animated camera flight. */
+  dipTo(pose: ScanPose): void;
+}
 
 // Brand navy (#042C53) behind the scan.
 const CLEAR_COLOR: [number, number, number] = [0.016, 0.173, 0.325];
@@ -63,7 +68,20 @@ export const SplatViewer = forwardRef<SplatViewerHandle, SplatViewerProps>(funct
   const experienceRef = useRef(experience);
   experienceRef.current = experience;
   const goToRef = useRef<(pose: ScanPose) => void>(() => {});
-  useImperativeHandle(ref, () => ({ goTo: (pose) => goToRef.current(pose) }), []);
+  // A quick dip to navy hides a camera jump (motion audit 2026-12-06): fade in
+  // 200 ms, move while covered, fade out 320 ms. Reduced motion: just move.
+  const [dipping, setDipping] = useState(false);
+  const dipTimers = useRef<number[]>([]);
+  useEffect(() => () => dipTimers.current.forEach(window.clearTimeout), []);
+  const dipTo = (pose: ScanPose) => {
+    if (prefersReducedMotion()) return goToRef.current(pose);
+    setDipping(true);
+    dipTimers.current.push(window.setTimeout(() => goToRef.current(pose), 215));
+    dipTimers.current.push(window.setTimeout(() => setDipping(false), 250));
+  };
+  const dipRef = useRef(dipTo);
+  dipRef.current = dipTo;
+  useImperativeHandle(ref, () => ({ goTo: (pose) => goToRef.current(pose), dipTo: (pose) => dipRef.current(pose) }), []);
 
   // Callbacks change identity every render; read them through a ref so they
   // don't restart the engine.
@@ -397,6 +415,12 @@ export const SplatViewer = forwardRef<SplatViewerHandle, SplatViewerProps>(funct
     };
   }, [src, previewSrc, profile, splatBudget, attempt]);
 
+  // The loader stays a moment after loading finishes so it can fade out, showing its last (full) progress.
+  const loader = usePresence(progress.stage !== "done", 560);
+  const lastLoading = useRef(progress);
+  if (progress.stage !== "done") lastLoading.current = progress;
+  const shownProgress = progress.stage === "done" ? lastLoading.current : progress;
+
   return (
     <div style={{ position: "absolute", inset: 0, background: "var(--navy)" }}>
       <canvas
@@ -407,9 +431,20 @@ export const SplatViewer = forwardRef<SplatViewerHandle, SplatViewerProps>(funct
       {/* Approved 2026-11-14: a fixed movement pad, a calm loader with no
           download sizes, and full detail swapping in without a status pill
           (if it fails, the preview, which is the real room, simply stays). */}
-      {!error && progress.stage === "done" && <MovePad touchStick={joystick} />}
-      {!error && progress.stage === "done" && experience && <FloorSwitch experience={experience} floor={floor} onPick={(i) => { const pose = floorEntry(experience, i); if (pose) goToRef.current(pose); }} />}
-      {!error && progress.stage !== "done" && <SplatLoader progress={progress} cafeName={cafeName} />}
+      <div aria-hidden="true" className={`pointer-events-none absolute inset-0 bg-scan transition-opacity ${dipping ? "opacity-100 duration-200 ease-in-soft" : "opacity-0 duration-320 ease-out-soft"}`} />
+      {/* Loader → room (motion audit 2026-12-06): the controls fade in just after
+          the loader fades out, instead of a hard cut. */}
+      {!error && progress.stage === "done" && (
+        <div className="walk-controls-in" style={{ display: "contents" }}>
+          <MovePad touchStick={joystick} />
+          {experience && <FloorSwitch experience={experience} floor={floor} onPick={(i) => { const pose = floorEntry(experience, i); if (pose) dipTo(pose); }} />}
+        </div>
+      )}
+      {!error && loader.mounted && (
+        <div data-state={loader.state} className="pointer-events-none absolute inset-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:duration-560 data-[state=closed]:ease-in-soft data-[state=closed]:fill-mode-forwards">
+          <SplatLoader progress={shownProgress} cafeName={cafeName} />
+        </div>
+      )}
       {error && (
         <div role="alert" style={overlayStyle}>
           <p style={{ margin: "0 0 1rem", maxWidth: "22rem", textAlign: "center" }}>{error}</p>

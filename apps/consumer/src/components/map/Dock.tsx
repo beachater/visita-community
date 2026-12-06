@@ -109,28 +109,8 @@ export function Dock({ scanned, topPicks, saved, matches, filters, filterOptions
   const pill =
     "surface-raised pointer-events-auto inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-medium hover:bg-muted";
 
-  if (home) return (
+  const peekBody = (
     <>
-      {/* Phone peek: the cafes you can step inside, as cards. "See all" opens the full list. */}
-      {!selected && <section ref={peekRef} aria-label="Cafes" className={cn("map-home-peek pointer-events-auto grid gap-3 md:hidden", searching && "map-home-peek-search")} {...swipe}>
-        {/* The handle folds and unfolds the sheet (tap or swipe); folding waits until the privacy notice is answered. */}
-        <button
-          type="button"
-          onClick={() => canFold && setFolded(!folded)}
-          disabled={!canFold}
-          aria-expanded={!folded}
-          aria-label={folded ? "Show cafes" : "Hide cafes and see the map"}
-          className="-my-2 grid h-7 w-full place-items-center disabled:cursor-default"
-        >
-          <span className="h-1.5 w-10 rounded-full bg-border" aria-hidden="true" />
-        </button>
-        {head && <div className="grid min-w-0 gap-2.5 px-3.5">{head}</div>}
-        {searching ? null : folded ? (head ? null : (
-          <button type="button" onClick={() => setFolded(false)} className="flex min-h-11 items-center justify-between gap-3 px-4.5 text-left">
-            <span className="font-display text-lg">{scanned.length > 0 ? "Step inside before you go" : "Cafes in CDO"}</span>
-            <span className="inline-flex items-center gap-1 text-sm font-semibold text-primary">{matches.length} cafes <ChevronUp className="size-4" aria-hidden="true" /></span>
-          </button>
-        )) : (<>
         <ConsentInline />
         <div className="flex items-baseline justify-between gap-3 px-4.5">
           <h2 className="text-xl">{scanned.length > 0 ? "Step inside before you go" : "Cafes in CDO"}</h2>
@@ -153,7 +133,41 @@ export function Dock({ scanned, topPicks, saved, matches, filters, filterOptions
             );
           })}
         </ul>
-        </>)}
+    </>
+  );
+
+  if (home) return (
+    <>
+      {/* Phone peek: the cafes you can step inside, as cards. "See all" opens the full list. */}
+      {!selected && <section ref={peekRef} aria-label="Cafes" className={cn("map-home-peek pointer-events-auto grid gap-3 md:hidden animate-in slide-in-from-bottom duration-560 ease-sheet", searching && "map-home-peek-search")} {...swipe}>
+        {/* The handle folds and unfolds the sheet (tap or swipe); folding waits until the privacy notice is answered. */}
+        <button
+          type="button"
+          onClick={() => canFold && setFolded(!folded)}
+          disabled={!canFold}
+          aria-expanded={!folded}
+          aria-label={folded ? "Show cafes" : "Hide cafes and see the map"}
+          className="-my-2 grid h-7 w-full place-items-center disabled:cursor-default"
+        >
+          <span className="h-1.5 w-10 rounded-full bg-border" aria-hidden="true" />
+        </button>
+        {head && <div className="grid min-w-0 gap-2.5 px-3.5">{head}</div>}
+        {/* With search on top (phone home), folding slides the cards away
+            under it instead of jumping (motion audit 2026-12-06). */}
+        {head ? (
+          !searching && (
+            <div className={cn("grid transition-[grid-template-rows] duration-560 ease-sheet motion-reduce:transition-none", folded ? "grid-rows-[0fr]" : "grid-rows-[1fr]")} inert={folded}>
+              <div className="grid min-h-0 gap-3 overflow-hidden">{peekBody}</div>
+            </div>
+          )
+        ) : folded ? (
+          <button type="button" onClick={() => setFolded(false)} className="flex min-h-11 items-center justify-between gap-3 px-4.5 text-left">
+            <span className="font-display text-lg">{scanned.length > 0 ? "Step inside before you go" : "Cafes in CDO"}</span>
+            <span className="inline-flex items-center gap-1 text-sm font-semibold text-primary">{matches.length} cafes <ChevronUp className="size-4" aria-hidden="true" /></span>
+          </button>
+        ) : (
+          peekBody
+        )}
       </section>}
       <BottomSheet open={panel === "browse"} onOpenChange={(o) => !o && setPanel(null)} title="Find a cafe" description={`${matches.length} ${matches.length === 1 ? "cafe" : "cafes"} match`}>
         <div className="grid gap-3 py-1">

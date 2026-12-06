@@ -1,5 +1,6 @@
+import { SaveHeart } from "../kit/SaveHeart";
 import { useStore } from "@nanostores/react";
-import { BadgeCheck, Box, Check, Eye, Heart, Info, Star, UtensilsCrossed, X, type LucideIcon } from "lucide-react";
+import { BadgeCheck, Box, Check, Eye, Info, Star, UtensilsCrossed, X, type LucideIcon } from "lucide-react";
 import { Button } from "@visita/ui/button";
 import { cn } from "@visita/ui/utils";
 import { cardActions, type MapVenue } from "@/lib/discovery/venues";
@@ -78,7 +79,7 @@ export function PinCard({ venue, distance, onClose, onWalkthrough, onDirections,
           </button>
         ))}
         <button type="button" className={item} aria-pressed={saved} onClick={() => toggleSaved(venue.slug)}>
-          <span className={round}><Heart className={cn("size-[1.125rem]", saved && "fill-current")} aria-hidden="true" /></span>
+          <span className={round}><SaveHeart saved={saved} className="size-[1.125rem]" /></span>
           {saved ? "Saved" : "Save"}
         </button>
       </div>

@@ -4,6 +4,7 @@ import type { AmenityDefinition } from "@visita/shared-types";
 import { Button } from "@visita/ui/button";
 import { getDeviceProfile } from "@/lib/splat/device";
 import type { WalkthroughCafe } from "@/lib/venue/types";
+import { usePresence } from "@/lib/motion";
 import { WalkthroughScreen } from "./WalkthroughScreen";
 import { SignInToStepInside, isSignedIn } from "./SignInToStepInside";
 
@@ -78,6 +79,9 @@ export function CafeWalkthrough({ cafe, definitions }: Props) {
     };
   }, [stage]);
 
+  // Fades out before unmounting (motion audit 2026-12-06).
+  const screen = usePresence(stage === "open", 400);
+
   return (
     <>
       <section
@@ -108,7 +112,7 @@ export function CafeWalkthrough({ cafe, definitions }: Props) {
       </section>
 
       <SignInToStepInside open={askSignIn} onOpenChange={setAskSignIn} cafeName={cafe.name} slug={cafe.slug} />
-      {stage === "open" && <WalkthroughScreen cafe={cafe} definitions={definitions} profile={profile} onClose={close} />}
+      {screen.mounted && <WalkthroughScreen state={screen.state} cafe={cafe} definitions={definitions} profile={profile} onClose={close} />}
     </>
   );
 }

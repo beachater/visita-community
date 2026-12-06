@@ -35,6 +35,8 @@ import { HomeRail } from "./HomeRail";
 import { PinCard } from "./PinCard";
 import { SearchBar } from "./SearchBar";
 import { MenuAvatar } from "./MenuAvatar";
+import { flushSync } from "react-dom";
+import { prefersReducedMotion, useLatest, usePresence } from "@/lib/motion";
 import { VenuePin } from "./VenuePin";
 import { BASEMAP_KEY, setupMapLibre } from "./setup";
 
@@ -54,6 +56,11 @@ interface Props {
   lede?: string;
 }
 
+/** The house ease-out curve (cubic ease-out, like --ease-out-soft) for MapLibre camera moves. */
+function easeOutSoft(t: number): number {
+  return 1 - (1 - t) ** 3;
+}
+
 export function MapExplorer({ mode, title, lede }: Props) {
   const [data, setData] = useState<VenuesPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -67,10 +74,12 @@ export function MapExplorer({ mode, title, lede }: Props) {
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
   const [showUnknown, setShowUnknown] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const filterPanel = usePresence(filtersOpen, 280);
   const [openNow, setOpenNow] = useState(false);
   const [threeDOnly, setThreeDOnly] = useState(false);
   const [cardHeight, setCardHeight] = useState(0);
   const cardRef = useRef<HTMLDivElement>(null);
+  const paddingRef = useRef({ top: 80, right: 24, bottom: 24, left: 24 });
   const [here, setHere] = useState<Coords | null>(null);
   const [demandPending, setDemandPending] = useState(false);
   const savedSlugs = useStore($saved);
@@ -135,6 +144,9 @@ export function MapExplorer({ mode, title, lede }: Props) {
   }, [venues, here, savedSlugs, openNow]);
   const matches = useMemo(() => withDistance(sortVenues(visibleResult.shown, here), here), [visibleResult.shown, here]);
   const selectedVenue = venues.find((v) => v.slug === selected) ?? null;
+  const sheetVenue = useLatest(selectedVenue);
+  const cardVenue = useLatest(selectedVenue);
+  const pinCard = usePresence(Boolean(selectedVenue && !desktop && !routeTo), 280);
   const anySelected = Boolean(selectedVenue || selectedOther);
   const selectedDistance = selectedVenue ? (withDistance([selectedVenue], here)[0]?.distance ?? null) : null;
   useEffect(() => {
@@ -158,6 +170,10 @@ export function MapExplorer({ mode, title, lede }: Props) {
     const v = venues.find((x) => x.slug === walkthrough);
     return v ? toWalkthrough(v) : null;
   }, [venues, walkthrough]);
+  // The 3D screen fades out before it unmounts; the sign-in gate keeps its cafe while it slides away.
+  const shownWalkthrough = useLatest(walkthroughCafe);
+  const walkthroughShown = usePresence(Boolean(walkthroughCafe), 400);
+  const gateFor = useLatest(signInFor);
 
   // Which filters were on when a venue was opened (PRD 4.4 "which filters brought people in").
   const filtersRef = useRef(filters);
@@ -173,7 +189,8 @@ export function MapExplorer({ mode, title, lede }: Props) {
     setRouteTo(null);
     track("profile_view", v.id, withFilters());
     if (pinnable(v)) {
-      mapRef.current?.easeTo({ center: [v.lng, v.lat], duration: 400 });
+      // Land the pin clear of the card or panel (motion audit 2026-12-06); MapLibre skips the glide under reduced motion.
+      mapRef.current?.easeTo({ center: [v.lng, v.lat], padding: paddingRef.current, duration: 750, easing: easeOutSoft });
       googleRef.current?.panTo({ lat: v.lat, lng: v.lng });
     }
   }, []);
@@ -238,8 +255,15 @@ export function MapExplorer({ mode, title, lede }: Props) {
   // Phone home (option D, approved 2026-12-06, Apple Maps style): search with
   // your picture, then the quick filters, as the first two rows of the cafe
   // sheet. The top of the screen is just the map and the Visita chip.
-  const sheetChip = "inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-muted px-3.5 text-sm font-medium";
-  const [sheetSearching, setSheetSearching] = useState(false);
+  const sheetChip = "inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-muted px-3.5 text-sm font-medium transition-colors duration-260";
+  const [sheetSearching, setSheetSearchingNow] = useState(false);
+  // The sheet grows to full height with a View Transition where supported (motion audit 2026-12-06);
+  // elsewhere, and under reduced motion, it just switches.
+  const setSheetSearching = useCallback((value: boolean) => {
+    const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
+    if (!doc.startViewTransition || prefersReducedMotion()) return setSheetSearchingNow(value);
+    doc.startViewTransition(() => flushSync(() => setSheetSearchingNow(value)));
+  }, []);
   const phoneHead = data && mode === "hero" && !railMode && (
     <>
       {/* Search here honours the chips and filters, so they narrow the results as you type. */}
@@ -378,7 +402,8 @@ export function MapExplorer({ mode, title, lede }: Props) {
         // The home page's list column always covers the map's left edge; /explore's panel only when open.
         left: railMode ? 480 : mode === "full" && anySelected ? 520 : 24,
       }
-    : { top: 200, right: 24, bottom: (routeTo ? 240 : cardHeight) + 24, left: 24 };
+    : { top: 80, right: 24, bottom: (routeTo ? 240 : cardHeight) + 24, left: 24 };
+  paddingRef.current = mapPadding;
 
 
   return (
@@ -516,7 +541,7 @@ export function MapExplorer({ mode, title, lede }: Props) {
       >
         {routeTo && !desktop && (
           <div className="flex justify-center sm:justify-start">
-            <div className="w-full max-w-md">
+            <div className="w-full max-w-md animate-in fade-in-0 slide-in-from-bottom-4 duration-400 ease-out-soft">
               <RouteCard
                 name={routeTo.target.name}
                 mode={routeMode}
@@ -532,30 +557,35 @@ export function MapExplorer({ mode, title, lede }: Props) {
         )}
         {selectedOther && !desktop && !routeTo && (
           <div className="flex justify-center sm:justify-start">
-            <div className="w-full max-w-md">
+            <div key={selectedOther.id} className="w-full max-w-md animate-in fade-in-0 slide-in-from-bottom-4 duration-400 ease-out-soft">
               <OtherCafeCard key={selectedOther.id} cafe={selectedOther} distance={otherDistance} onClose={() => setSelectedOther(null)} onDirections={directionsToOther} onNotCafe={() => setSelectedOther(null)} variant="card" />
             </div>
           </div>
         )}
-        {selectedVenue && data && !desktop && !routeTo && (
+        {/* The card slides up as a pin is picked and fades out when closed (motion audit 2026-12-06). */}
+        {pinCard.mounted && cardVenue && data && (
           <div className="flex justify-center sm:justify-start">
-            <div className="w-full max-w-md">
+            <div
+              key={cardVenue.slug}
+              data-state={pinCard.state}
+              className="w-full max-w-md animate-in fade-in-0 slide-in-from-bottom-4 duration-400 ease-out-soft data-[state=closed]:pointer-events-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:slide-out-to-bottom-2 data-[state=closed]:duration-280 data-[state=closed]:ease-in-soft data-[state=closed]:fill-mode-forwards"
+            >
               <PinCard
-                venue={selectedVenue}
+                venue={cardVenue}
                 distance={selectedDistance}
                 onClose={() => setSelected(null)}
-                onWalkthrough={() => openWalkthrough(selectedVenue)}
+                onWalkthrough={() => openWalkthrough(cardVenue)}
                 onReviews={() => setReviewsOpen(true)}
                 onMenu={() => setMenuOpen(true)}
                 onDirections={() => {
-                  track("directions_tap", selectedVenue.id);
-                  void openDirections(selectedVenue);
+                  track("directions_tap", cardVenue.id);
+                  void openDirections(cardVenue);
                 }}
                 onDemand={() => {
-                  track("demand_tap", selectedVenue.id);
-                  void onDemand(selectedVenue.slug);
+                  track("demand_tap", cardVenue.id);
+                  void onDemand(cardVenue.slug);
                 }}
-                demanded={demandedSlugs.includes(selectedVenue.slug)}
+                demanded={demandedSlugs.includes(cardVenue.slug)}
                 demandPending={demandPending}
               />
             </div>
@@ -566,8 +596,9 @@ export function MapExplorer({ mode, title, lede }: Props) {
       </div>
 
       {railMode ? (
-        filtersOpen && (
+        filterPanel.mounted && (
           <FilterPanel
+            state={filterPanel.state}
             onClose={() => setFiltersOpen(false)}
             options={options}
             filters={filters}
@@ -598,19 +629,20 @@ export function MapExplorer({ mode, title, lede }: Props) {
 
       {directions.sheet}
 
-      {selectedVenue && (
+      {/* Kept mounted with the last cafe so the sheets and the sign-in gate animate closed (motion audit 2026-12-06). */}
+      {sheetVenue && (
         <>
-          <WalkthroughReviews slug={selectedVenue.slug} cafeName={selectedVenue.name} open={reviewsOpen} onOpenChange={setReviewsOpen} />
-          <MenuSheet cafeName={selectedVenue.name} menu={selectedVenue.menu} open={menuOpen} onOpenChange={setMenuOpen} />
+          <WalkthroughReviews slug={sheetVenue.slug} cafeName={sheetVenue.name} open={reviewsOpen && Boolean(selectedVenue)} onOpenChange={setReviewsOpen} />
+          <MenuSheet cafeName={sheetVenue.name} menu={sheetVenue.menu} open={menuOpen && Boolean(selectedVenue)} onOpenChange={setMenuOpen} />
         </>
       )}
 
-      {signInFor && (
-        <SignInToStepInside open onOpenChange={(o) => !o && setSignInFor(null)} cafeName={signInFor.name} slug={signInFor.slug} />
+      {gateFor && (
+        <SignInToStepInside open={Boolean(signInFor)} onOpenChange={(o) => !o && setSignInFor(null)} cafeName={gateFor.name} slug={gateFor.slug} />
       )}
 
-      {walkthroughCafe && data && (
-        <WalkthroughScreen cafe={walkthroughCafe} definitions={data.definitions} profile={profile} onClose={closeWalkthrough} fullPageHref={`/cafe/${walkthroughCafe.slug}`} />
+      {walkthroughShown.mounted && shownWalkthrough && data && (
+        <WalkthroughScreen state={walkthroughShown.state} cafe={shownWalkthrough} definitions={data.definitions} profile={profile} onClose={closeWalkthrough} fullPageHref={`/cafe/${shownWalkthrough.slug}`} />
       )}
     </div>
   );

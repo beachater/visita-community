@@ -1,4 +1,5 @@
 /// <reference types="google.maps" />
+import { prefersReducedMotion } from "@/lib/motion";
 import { useCallback, useEffect, useImperativeHandle, useState, type Ref } from "react";
 import { AdvancedMarker, APIProvider, Map as GoogleMap, useMap, type MapMouseEvent } from "@vis.gl/react-google-maps";
 import { Loader2, Locate, Minus, Plus } from "lucide-react";
@@ -75,9 +76,18 @@ function MapInner({ mapId, pins, selected, onSelect, othersClickable, selectedOt
     () => ({
       panTo: (c) => {
         if (!map) return;
-        map.panTo(c);
-        // panTo centres the point in the whole map; nudge it clear of the panels.
-        map.panBy((padding.right - padding.left) / 2, (padding.bottom - padding.top) / 2);
+        // One move to a centre offset clear of the panels (was panTo + panBy, two
+        // animated steps); jump instead of gliding under reduced motion.
+        const proj = map.getProjection();
+        const zoom = map.getZoom();
+        let target: google.maps.LatLngLiteral | google.maps.LatLng = c;
+        if (proj && zoom != null) {
+          const scale = 2 ** zoom;
+          const p = proj.fromLatLngToPoint(c);
+          if (p) target = proj.fromPointToLatLng(new google.maps.Point(p.x + (padding.right - padding.left) / 2 / scale, p.y + (padding.bottom - padding.top) / 2 / scale)) ?? c;
+        }
+        if (prefersReducedMotion()) map.setCenter(target);
+        else map.panTo(target);
       },
       fitPath: (path) => {
         if (!map || !path.length) return;

@@ -155,7 +155,7 @@ export function AccuracyCheck({ rows, venueId, returnPath, tone, className }: Pr
   const disputed = rows.filter((row) => draft.verdicts[row.key] === "dispute" && !sent.includes(row.key));
 
   const body = thanks ? (
-    <p role="status" className="py-2 text-sm">Thanks for helping keep this up to date. The cafe team will check your update.</p>
+    <p role="status" className="animate-pane-in py-2 text-sm">Thanks for helping keep this up to date. The cafe team will check your update.</p>
   ) : (
     <div className="grid gap-4">
       <ul className="divide-y border-y">

@@ -124,6 +124,39 @@
   --amber-deep: var(--brand-amber-deep);
 }
 
+/* Motion (2026-12-06, main-flow audit). One house style: things fade and move
+   a little, never resize; sheets use an iOS-like curve; spring only for small
+   celebrations. Durations: fast 260 (exit 200), base 400 (exit 280), slow 560
+   (exit 400); made slower and gentler after review on 2026-12-06
+   ("smooth, not fast"). Reduced motion is handled by the global rule further down. */
+@theme {
+  --ease-out-soft: cubic-bezier(0.33, 1, 0.68, 1);
+  --ease-in-soft: cubic-bezier(0.32, 0, 0.67, 0);
+  --ease-sheet: cubic-bezier(0.25, 1, 0.5, 1);
+  --ease-spring: cubic-bezier(0.22, 1.2, 0.36, 1);
+  --animate-pane-in: pane-in 400ms var(--ease-out-soft) both;
+  --animate-fade-in: fade-in 400ms var(--ease-out-soft) both;
+  --animate-pop: pop 420ms var(--ease-spring);
+  @keyframes pane-in {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes pop {
+    0% { transform: scale(1); }
+    45% { transform: scale(1.18); }
+    100% { transform: scale(1); }
+  }
+}
+:root {
+  --motion-fast: 260ms;
+  --motion-base: 400ms;
+  --motion-slow: 560ms;
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);

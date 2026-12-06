@@ -86,7 +86,8 @@ const title = "font-display text-[1.1875rem] leading-tight sm:text-[1.375rem]";
     </div>
 
     <!-- Phones: one part at a time. -->
-    <div role="tablist" aria-label="Cafe details" class="flex gap-1 rounded-full bg-card p-1 ring-1 ring-accent lg:hidden">
+    <div role="tablist" aria-label="Cafe details" data-tablist class="relative flex scroll-mt-24 gap-1 rounded-full bg-card p-1 ring-1 ring-accent lg:hidden">
+      <span class="tab-thumb" aria-hidden="true"></span>
       <button type="button" role="tab" data-tab-button="info" aria-selected="true" class="tab-button"><Info className="size-4" aria-hidden="true" /> Info</button>
       <button type="button" role="tab" data-tab-button="reviews" aria-selected="false" class="tab-button"><Star className="size-4" aria-hidden="true" /> Reviews</button>
       {menu.length > 0 && <button type="button" role="tab" data-tab-button="menu" aria-selected="false" class="tab-button"><UtensilsCrossed className="size-4" aria-hidden="true" /> Menu</button>}
@@ -175,6 +176,8 @@ const title = "font-display text-[1.1875rem] leading-tight sm:text-[1.375rem]";
 
 <style is:global>
   .tab-button {
+    position: relative;
+    transition: color var(--motion-base) var(--ease-out-soft), background-color var(--motion-fast);
     display: inline-flex;
     height: 2.5rem;
     flex: 1;
@@ -189,12 +192,27 @@ const title = "font-display text-[1.1875rem] leading-tight sm:text-[1.375rem]";
     background: var(--color-foreground);
     color: #fff;
   }
+  /* Once the script measures the tabs, a thumb slides behind the selected one (motion audit 2026-12-06). */
+  .tab-thumb { display: none; }
+  [data-tablist].has-thumb .tab-thumb {
+    display: block;
+    position: absolute;
+    top: 0.25rem;
+    bottom: 0.25rem;
+    left: 0;
+    border-radius: 999px;
+    background: var(--color-foreground);
+    transition: transform var(--motion-base) var(--ease-out-soft), width var(--motion-base) var(--ease-out-soft);
+  }
+  [data-tablist].has-thumb .tab-button[aria-selected="true"] { background: transparent; }
   @media (max-width: 1023.98px) {
     #cafe-main[data-tab="info"] [data-pane]:not([data-pane="info"]),
     #cafe-main[data-tab="reviews"] [data-pane]:not([data-pane="reviews"]),
     #cafe-main[data-tab="menu"] [data-pane]:not([data-pane="menu"]) {
       display: none;
     }
+    /* A pane fades and rises as its tab is chosen (not on page load). */
+    #cafe-main[data-ready] [data-pane] { animation: pane-in var(--motion-base) var(--ease-out-soft) both; }
     /* Info on phones: one card, thin lines between its parts. */
     .info-stack > .card-part {
       border-radius: 0;
@@ -216,12 +234,26 @@ const title = "font-display text-[1.1875rem] leading-tight sm:text-[1.375rem]";
   // ?review=1 (back from writing a review) open the matching tab.
   const main = document.getElementById("cafe-main");
   const buttons = [...document.querySelectorAll<HTMLButtonElement>("[data-tab-button]")];
-  const show = (tab: string) => {
+  const list = document.querySelector<HTMLElement>("[data-tablist]");
+  const thumb = list?.querySelector<HTMLElement>(".tab-thumb");
+  const placeThumb = () => {
+    const on = buttons.find((b) => b.getAttribute("aria-selected") === "true");
+    if (!list || !thumb || !on || !on.offsetWidth) return;
+    thumb.style.width = `${on.offsetWidth}px`;
+    thumb.style.transform = `translateX(${on.offsetLeft}px)`;
+    list.classList.add("has-thumb");
+  };
+  const show = (tab: string, byTap = false) => {
     if (!main || !buttons.some((b) => b.dataset.tabButton === tab)) return;
+    if (byTap) main.dataset.ready = "";
     main.dataset.tab = tab;
     for (const b of buttons) b.setAttribute("aria-selected", String(b.dataset.tabButton === tab));
+    placeThumb();
+    // If the tabs scrolled out of view, bring them back so the new pane starts at its top.
+    if (byTap && list && list.getBoundingClientRect().top < 0) list.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   };
-  for (const b of buttons) b.addEventListener("click", () => show(b.dataset.tabButton!));
+  for (const b of buttons) b.addEventListener("click", () => show(b.dataset.tabButton!, true));
+  if (list) new ResizeObserver(placeThumb).observe(list);
   const fromUrl = () => {
     const params = new URLSearchParams(location.search);
     const hash = location.hash.slice(1);
