@@ -3,8 +3,8 @@ import { track } from "@/lib/analytics/track";
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "@nanostores/react";
 import { toast } from "sonner";
-import { BadgeCheck, ChevronLeft, ChevronRight, ChevronUp, Share2, X } from "lucide-react";
-import type { AmenityDefinition } from "@visita/shared-types";
+import { BadgeCheck, ChevronLeft, ChevronRight, ChevronUp, MapPin, Share2, X } from "lucide-react";
+import type { AmenityDefinition, ScanMarker } from "@visita/shared-types";
 import { Button } from "@visita/ui/button";
 import { Toaster } from "@visita/ui/sonner";
 import { cn } from "@visita/ui/utils";
@@ -15,6 +15,7 @@ import type { WalkthroughCafe } from "@/lib/venue/types";
 import { $saved, recordRecent, toggleSaved } from "@/lib/visitor/stores";
 import { useDirections } from "../directions/useDirections";
 import { InfoPanel } from "./InfoPanel";
+import { MarkerChips } from "./MarkerChips";
 import { MobileInfoSheet } from "./MobileInfoSheet";
 import { SplatViewer, type SplatViewerHandle } from "./SplatViewer";
 
@@ -49,6 +50,13 @@ export function WalkthroughScreen({ cafe, definitions, profile, onClose, fullPag
   const [jumping, setJumping] = useState(false);
   const jumpTimers = useRef<number[]>([]);
   const stops = cafe.scanExperience?.stops ?? [];
+  // Markers (approved 2026-12-08): on by default; one switch hides them.
+  const markers = cafe.scanExperience?.markers ?? [];
+  const [markersOn, setMarkersOn] = useState(true);
+  const faceMarkers = (list: ScanMarker[]) => {
+    setMarkersOn(true);
+    viewerRef.current?.face(list);
+  };
 
   useEffect(() => () => { jumpTimers.current.forEach(window.clearTimeout); }, []);
   useEffect(() => setStopIndex(-1), [cafe.id]);
@@ -126,7 +134,7 @@ export function WalkthroughScreen({ cafe, definitions, profile, onClose, fullPag
     >
       <Toaster position="top-center" />
 
-      <SplatViewer ref={viewerRef} cafeName={cafe.name} src={splatSrc(cafe.splatKey)} previewSrc={cafe.previewKey ? splatSrc(cafe.previewKey) : undefined} profile={profile} experience={cafe.scanExperience} />
+      <SplatViewer ref={viewerRef} cafeName={cafe.name} src={splatSrc(cafe.splatKey)} previewSrc={cafe.previewKey ? splatSrc(cafe.previewKey) : undefined} profile={profile} experience={cafe.scanExperience} showMarkers={markersOn} />
       {stops.length > 0 && <nav aria-label="Cafe tour stops" className="absolute right-4 bottom-[calc(env(safe-area-inset-bottom,0px)+6.5rem)] z-20 flex items-center md:right-auto md:bottom-[max(5rem,env(safe-area-inset-bottom))] md:left-[calc(50%+var(--panel-w)/2+0.375rem)] md:-translate-x-1/2 gap-2 rounded-full border border-white/20 bg-[#042c53]/80 p-1 text-white shadow-lg backdrop-blur-md">
         <Button variant="ghost" size="icon-sm" className="text-white hover:text-white" aria-label="Previous stop" disabled={jumping || stopIndex <= 0} onClick={() => goToStop(stopIndex - 1)}><ChevronLeft /></Button>
         <span className="max-w-28 truncate text-center text-xs sm:max-w-48">{stopIndex < 0 ? "Explore or start tour" : `${stopIndex + 1}/${stops.length} · ${stops[stopIndex]?.label}`}</span>
@@ -140,6 +148,12 @@ export function WalkthroughScreen({ cafe, definitions, profile, onClose, fullPag
             <X className="size-5" />
           </Button>
           <div className="pointer-events-auto flex gap-2">
+            {markers.length > 0 && (
+              <Button size="icon" className={cn(glassButton, "rounded-full md:w-auto md:gap-2 md:px-4")} aria-pressed={markersOn} aria-label={markersOn ? "Hide markers" : "Show markers"} onClick={() => setMarkersOn((on) => !on)}>
+                <MapPin className={cn("size-5", !markersOn && "opacity-60")} aria-hidden="true" />
+                <span className="hidden text-[0.8125rem] font-semibold md:inline">{markersOn ? "Markers on" : "Markers off"}</span>
+              </Button>
+            )}
             <Button size="icon" className={cn(glassButton, "rounded-full")} aria-label={saved ? "Remove from saved" : "Save cafe"} aria-pressed={saved} onClick={onSave}>
               <SaveHeart saved={saved} className="size-5" />
             </Button>
@@ -152,7 +166,7 @@ export function WalkthroughScreen({ cafe, definitions, profile, onClose, fullPag
         {/* PRD: the panel sits on the left, as tall as the screen allows. On
             touch screens it leaves the lower left free for the walking joystick. */}
         <div className="hidden min-h-0 w-[var(--panel-w)] flex-1 items-start md:flex pointer-coarse:max-h-[calc(100%-9rem)]">
-          <InfoPanel cafe={cafe} definitions={definitions} onDirections={onDirections} />
+          <InfoPanel cafe={cafe} definitions={definitions} onDirections={onDirections} inCafe={<MarkerChips markers={markers} onPick={faceMarkers} />} />
         </div>
       </div>
 
@@ -184,6 +198,7 @@ export function WalkthroughScreen({ cafe, definitions, profile, onClose, fullPag
         onSave={onSave}
         onShare={() => void onShare()}
         fullPageHref={fullPageHref}
+        inCafe={<MarkerChips tone="light" markers={markers} onPick={(list) => { setInfoOpen(false); faceMarkers(list); }} />}
       />
 
       {directions.sheet}

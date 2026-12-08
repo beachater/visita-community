@@ -1,5 +1,6 @@
 import { SaveHeart } from "../kit/SaveHeart";
 import { Navigation, Share2 } from "lucide-react";
+import type { ReactNode } from "react";
 import type { AmenityDefinition } from "@visita/shared-types";
 import { BottomSheet } from "@visita/ui/bottom-sheet";
 import { accuracyReturnPath } from "@/lib/venue/amenity-report";
@@ -15,6 +16,8 @@ import { CafeDetails } from "../venue/CafeDetails";
 interface Props {
   cafe: WalkthroughCafe;
   definitions: AmenityDefinition[];
+  /** Above the details: the "In this cafe" marker chips. */
+  inCafe?: ReactNode;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onDirections: () => void;
@@ -27,7 +30,7 @@ interface Props {
 
 const round = "grid size-12 shrink-0 place-items-center rounded-full bg-accent text-primary transition-colors hover:bg-mist/60";
 
-export function MobileInfoSheet({ cafe, definitions, open, onOpenChange, onDirections, saved, onSave, onShare, fullPageHref }: Props) {
+export function MobileInfoSheet({ cafe, definitions, open, onOpenChange, onDirections, saved, onSave, onShare, fullPageHref, inCafe }: Props) {
   return (
     <BottomSheet
       open={open}
@@ -59,6 +62,7 @@ export function MobileInfoSheet({ cafe, definitions, open, onOpenChange, onDirec
           distance={null}
           onRequestDistance={null}
           accuracyReturnPath={accuracyReturnPath(cafe.slug, true)}
+          infoTop={inCafe}
           fullPageHref={fullPageHref}
           tabs={{
             reviews: (active) => <ReviewsPanel slug={cafe.slug} cafeName={cafe.name} active={active && open} />,

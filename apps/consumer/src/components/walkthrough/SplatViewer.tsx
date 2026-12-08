@@ -2,7 +2,9 @@ import { prefersReducedMotion, usePresence } from "@/lib/motion";
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import type * as PC from "playcanvas";
 import type { CameraControls } from "playcanvas/scripts/esm/camera-controls.mjs";
-import { floorEntry, normalizeScanPose, scanFloors, walkScene, type ScanExperience, type ScanPose } from "@visita/shared-types";
+import { floorEntry, GROUND_FLOOR, lookAngles, markerIcon, nearestTurn, normalizeScanPose, scanFloors, walkScene, type ScanExperience, type ScanMarker, type ScanPose } from "@visita/shared-types";
+import { MarkerIcon } from "@visita/ui/marker-icon";
+import { X } from "lucide-react";
 import type { DeviceProfile } from "../../lib/splat/device";
 import { splatFormat } from "../../lib/splat/source";
 import { createWalkController } from "@visita/splat/walk-controller";
@@ -36,12 +38,16 @@ export interface SplatViewerProps {
   /** Shown under "Stepping inside…" while the room opens. */
   cafeName?: string;
   experience?: ScanExperience | null;
+  /** Pins at outlets, the restroom and other spots (approved 2026-12-08). On unless switched off. */
+  showMarkers?: boolean;
 }
 
 export interface SplatViewerHandle {
   goTo(pose: ScanPose): void;
   /** Move behind a quick fade to navy and back (tour stops, floors): never an animated camera flight. */
   dipTo(pose: ScanPose): void;
+  /** Turn to face the nearest of these markers (moving floors first if needed) and open its card. */
+  face(markers: ScanMarker[]): void;
 }
 
 // Brand navy (#042C53) behind the scan.
@@ -59,7 +65,7 @@ type DetailState = { received: number; total: number | null } | { failed: true }
  * the engine's "fast first frame" pattern. Once the scene settles it renders
  * on demand, so an idle view leaves the GPU (and the phone's battery) alone.
  */
-export const SplatViewer = forwardRef<SplatViewerHandle, SplatViewerProps>(function SplatViewer({ src, previewSrc, profile, splatBudget, onPhase, onStats, experience, cafeName }, ref) {
+export const SplatViewer = forwardRef<SplatViewerHandle, SplatViewerProps>(function SplatViewer({ src, previewSrc, profile, splatBudget, onPhase, onStats, experience, cafeName, showMarkers = true }, ref) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [progress, setProgress] = useState<LoadProgress>({ stage: "engine" });
   const [error, setError] = useState<string | null>(null);
@@ -85,7 +91,47 @@ export const SplatViewer = forwardRef<SplatViewerHandle, SplatViewerProps>(funct
   };
   const dipRef = useRef(dipTo);
   dipRef.current = dipTo;
-  useImperativeHandle(ref, () => ({ goTo: (pose) => goToRef.current(pose), dipTo: (pose) => dipRef.current(pose) }), []);
+
+  // Markers (approved 2026-12-08): pins on this floor follow their spot every
+  // frame (positioned directly, no re-render); far ones shrink and fade.
+  const [selectedMarker, setSelectedMarker] = useState<string | null>(null);
+  const pinEls = useRef(new Map<string, HTMLButtonElement>());
+  const cardEl = useRef<HTMLDivElement>(null);
+  const floors = experience ? scanFloors(experience) : [];
+  const floorId = floors[floor]?.id ?? GROUND_FLOOR;
+  const visibleMarkers = showMarkers ? (experience?.markers ?? []).filter((m) => (m.floorId ?? GROUND_FLOOR) === floorId) : [];
+  const openMarker = visibleMarkers.find((m) => m.id === selectedMarker) ?? null;
+  const markerState = useRef({ list: visibleMarkers, selected: selectedMarker });
+  markerState.current = { list: visibleMarkers, selected: selectedMarker };
+  const floorRef = useRef(floor);
+  floorRef.current = floor;
+  const turnRef = useRef<(to: ScanMarker) => void>(() => {});
+  const faceMarkers = (markers: ScanMarker[]) => {
+    const exp = experienceRef.current;
+    if (!exp || !markers.length) return;
+    const all = scanFloors(exp);
+    const here = all[floorRef.current]?.id ?? GROUND_FLOOR;
+    const sameFloor = markers.filter((m) => (m.floorId ?? GROUND_FLOOR) === here);
+    const target = (sameFloor.length ? sameFloor : markers)[0]!;
+    const pick = sameFloor.length > 1 ? nearestRef.current(sameFloor) ?? target : target;
+    const targetFloor = all.findIndex((f) => f.id === (pick.floorId ?? GROUND_FLOOR));
+    if (targetFloor >= 0 && targetFloor !== floorRef.current) {
+      const entry = floorEntry(exp, targetFloor);
+      if (entry) dipRef.current(entry);
+      dipTimers.current.push(window.setTimeout(() => { turnRef.current(pick); setSelectedMarker(pick.id); }, 600));
+      return;
+    }
+    turnRef.current(pick);
+    setSelectedMarker(pick.id);
+  };
+  const nearestRef = useRef<(list: ScanMarker[]) => ScanMarker | null>(() => null);
+  useImperativeHandle(ref, () => ({ goTo: (pose) => goToRef.current(pose), dipTo: (pose) => dipRef.current(pose), face: (markers) => faceMarkers(markers) }), []);
+  useEffect(() => {
+    if (!selectedMarker) return;
+    const close = (e: KeyboardEvent) => { if (e.key === "Escape") setSelectedMarker(null); };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [selectedMarker]);
 
   // Callbacks change identity every render; read them through a ref so they
   // don't restart the engine.
@@ -174,6 +220,20 @@ export const SplatViewer = forwardRef<SplatViewerHandle, SplatViewerProps>(funct
       jumpRef.current = () => {
         if (walker.jump()) instance.renderNextFrame = true;
       };
+      // Facing a marker: set where the walk controller is heading; it turns there smoothly.
+      turnRef.current = (to) => {
+        const fly = walker as unknown as { _pose: PC.Pose; _targetPose: PC.Pose };
+        const at = fly._pose.position;
+        const [pitch, yaw] = lookAngles([at.x, at.y, at.z], to.position);
+        fly._targetPose.angles.set(Math.max(-60, Math.min(60, pitch)), nearestTurn(fly._pose.angles.y, yaw), 0);
+        instance.renderNextFrame = true;
+      };
+      nearestRef.current = (list) => {
+        const p = camera.getPosition();
+        let best: ScanMarker | null = null, bestD = Infinity;
+        for (const m of list) { const d = Math.hypot(m.position[0] - p.x, m.position[1] - p.y, m.position[2] - p.z); if (d < bestD) { bestD = d; best = m; } }
+        return best;
+      };
       controls.enableOrbit = false;
       controls.enableFly = true;
       controls.enablePan = false;
@@ -203,7 +263,33 @@ export const SplatViewer = forwardRef<SplatViewerHandle, SplatViewerProps>(funct
       // something new to show.
       const lastPos = new pc.Vec3();
       const lastRot = new pc.Quat();
+      const markerAt = new pc.Vec3();
+      const onScreen = new pc.Vec3();
+      const placePins = () => {
+        const { list, selected } = markerState.current;
+        if (!list.length) return;
+        const p = camera.getPosition();
+        const f = camera.forward;
+        for (const m of list) {
+          const el = pinEls.current.get(m.id);
+          if (!el) continue;
+          markerAt.set(m.position[0], m.position[1], m.position[2]);
+          const dx = markerAt.x - p.x, dy = markerAt.y - p.y, dz = markerAt.z - p.z;
+          if (dx * f.x + dy * f.y + dz * f.z < 0.2) { el.style.visibility = "hidden"; if (m.id === selected && cardEl.current) cardEl.current.style.visibility = "hidden"; continue; }
+          camera.camera!.worldToScreen(markerAt, onScreen);
+          const d = Math.hypot(dx, dy, dz);
+          const scale = Math.min(1, Math.max(0.7, 3 / d));
+          el.style.visibility = "visible";
+          el.style.opacity = String(d < 5 ? 1 : d > 12 ? 0.5 : 1 - ((d - 5) / 7) * 0.5);
+          el.style.transform = `translate(${onScreen.x}px, ${onScreen.y}px) translate(-50%, -50%) scale(${m.id === selected ? 1 : scale})`;
+          if (m.id === selected && cardEl.current?.dataset.follow === "1") {
+            cardEl.current.style.visibility = "visible";
+            cardEl.current.style.transform = `translate(${onScreen.x + 26}px, ${onScreen.y - 24}px) translateY(-100%)`;
+          }
+        }
+      };
       instance.on("update", () => {
+        placePins();
         const pos = camera.getPosition();
         const rot = camera.getRotation();
         if (!pos.equals(lastPos) || !rot.equals(lastRot)) {
@@ -421,6 +507,8 @@ export const SplatViewer = forwardRef<SplatViewerHandle, SplatViewerProps>(funct
       app = null;
       goToRef.current = () => {};
       jumpRef.current = () => {};
+      turnRef.current = () => {};
+      nearestRef.current = () => null;
     };
   }, [src, previewSrc, profile, splatBudget, attempt]);
 
@@ -460,6 +548,9 @@ export const SplatViewer = forwardRef<SplatViewerHandle, SplatViewerProps>(funct
     };
   }, []);
 
+  // Computers: the card sits beside its pin. Phones: above the cafe bar.
+  const followCard = typeof window !== "undefined" && !window.matchMedia("(max-width: 767px)").matches;
+
   // The loader stays a moment after loading finishes so it can fade out, showing its last (full) progress.
   const loader = usePresence(progress.stage !== "done", 560);
   const lastLoading = useRef(progress);
@@ -467,7 +558,7 @@ export const SplatViewer = forwardRef<SplatViewerHandle, SplatViewerProps>(funct
   const shownProgress = progress.stage === "done" ? lastLoading.current : progress;
 
   return (
-    <div style={{ position: "absolute", inset: 0, background: "var(--navy)" }}>
+    <div style={{ position: "absolute", inset: 0, background: "var(--navy)", isolation: "isolate" }}>
       <canvas
         ref={canvasRef}
         aria-label="3D walkthrough. Use the left side of the screen to move and the right side to look around."
@@ -483,6 +574,32 @@ export const SplatViewer = forwardRef<SplatViewerHandle, SplatViewerProps>(funct
         <div className="walk-controls-in" style={{ display: "contents" }}>
           <MovePad touchStick={joystick} />
           <JumpHint />
+          {visibleMarkers.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              ref={(el) => { if (el) pinEls.current.set(m.id, el); else pinEls.current.delete(m.id); }}
+              aria-label={m.note ? `${m.label}: ${m.note}` : m.label}
+              aria-pressed={m.id === selectedMarker}
+              onClick={() => setSelectedMarker((id) => (id === m.id ? null : m.id))}
+              className={`walk-marker ${m.id === selectedMarker ? "is-on" : ""}`}
+              style={{ visibility: "hidden" }}
+            >
+              <MarkerIcon kind={markerIcon(m)} className="size-[18px]" />
+            </button>
+          ))}
+          {openMarker && (
+            <div ref={cardEl} role="dialog" aria-label={openMarker.label} data-follow={followCard ? "1" : "0"} className={`walk-marker-card ${followCard ? "is-follow" : "is-docked"}`} style={followCard ? { visibility: "hidden" } : undefined}>
+              {!followCard && <span className="walk-marker-card-icon"><MarkerIcon kind={markerIcon(openMarker)} className="size-[18px]" /></span>}
+              <span className="min-w-0 flex-1">
+                <b className="block font-display text-[0.9375rem] leading-tight">{openMarker.label}</b>
+                {openMarker.note && <span className="mt-0.5 block text-[0.8125rem] text-muted-foreground">{openMarker.note}</span>}
+              </span>
+              <button type="button" aria-label="Close" onClick={() => setSelectedMarker(null)} className="grid size-8 shrink-0 place-items-center rounded-full bg-muted text-navy">
+                <X className="size-4" aria-hidden="true" />
+              </button>
+            </div>
+          )}
           {experience && <FloorSwitch experience={experience} floor={floor} onPick={(i) => { const pose = floorEntry(experience, i); if (pose) dipTo(pose); }} />}
         </div>
       )}

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ArrowDown, ArrowUp, CircleHelp, Maximize2, Minimize2, RotateCcw, Trash2 } from "lucide-react";
-import type { Json, Point2, ScanExperience, ScanFloor, ScanObstacle, ScanPose, ScanStairs, ScanStop } from "@visita/shared-types";
+import type { Json, Point2, ScanExperience, ScanFloor, ScanMarker, ScanObstacle, ScanPose, ScanStairs, ScanStop } from "@visita/shared-types";
 import { emptyScanExperience, eyeHeight, GROUND_FLOOR, parseScanExperience, scanExperienceError, scanFloors } from "@visita/shared-types";
 import { Button } from "@visita/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@visita/ui/dialog";
@@ -10,6 +10,7 @@ import { Label } from "@visita/ui/label";
 import { CONSUMER_URL, supabase } from "@/lib/supabase";
 import { ScanPreview, type ScanPreviewHandle } from "./ScanPreview";
 import { UseAComputerNotice, useWalkEditor, useWideScreen, WalkInspector, WalkToolbar, WalkViewBar } from "./walk-editor";
+import { MarkerPanel, MarkerPlacingBar, useMarkerEditor } from "./marker-editor";
 
 export interface ScanDraft {
   id: string;
@@ -35,6 +36,7 @@ function readDraft(raw: Json): ScanExperience {
     ...(typeof value.floorName === "string" ? { floorName: value.floorName } : {}),
     ...(Array.isArray(value.floors) ? { floors: value.floors as ScanFloor[] } : {}),
     ...(Array.isArray(value.stairs) ? { stairs: value.stairs as ScanStairs[] } : {}),
+    ...(Array.isArray(value.markers) ? { markers: value.markers as ScanMarker[] } : {}),
   };
 }
 
@@ -132,6 +134,8 @@ export function ScanSetup({ scan, onPublished, onCancel }: { scan: ScanDraft; on
   const drawing = step === 2;
   const wide = useWideScreen();
   const testBoundary = drawing && editor.tool === "test";
+  const marking = step === 4;
+  const markerEditor = useMarkerEditor({ experience, update, editor, active: marking });
   useEffect(() => {
     if (!expanded) return;
     const close = (e: KeyboardEvent) => { if (e.key === "Escape" && e.shiftKey) setExpanded(false); };
@@ -151,7 +155,8 @@ export function ScanSetup({ scan, onPublished, onCancel }: { scan: ScanDraft; on
             <li><strong>2. Choose the entrance.</strong> Click inside the preview, drag to look, and use W/A/S/D to walk. W moves in the direction you face, A moves left. Q/E changes camera height; Shift walks faster. Press “Set start here” when the view feels right.</li>
             <li><strong>3. Draw the walking area.</strong> Set the floor height until the drawn lines sit on the real floor. With the Boundary tool (B), click the floor at each corner of the room, in order; click the first corner to finish. Then mark what visitors must not walk through: a No-go box (R, drag) for tables and counters, a No-go shape (P) for odd shapes, and a Barrier line (L) for glass, railings or counter fronts. Top-down gives exact shapes; 3D shows whether they sit on the furniture. Select (V) to drag points or whole shapes, click an edge of the selection to add a point, Delete to remove, Ctrl+Z to undo. Set the body radius, then Test walk (T) and try to walk into everything.</li>
             <li><strong>4. Add stops if useful.</strong> Face a feature such as the counter, name it, then add the stop. The visitor will see these in the order shown. You can reorder or remove them.</li>
-            <li><strong>5. Save and test.</strong> {editingPublished ? "Saving updates the visitor walkthrough immediately. The scan file stays the same." : "Save as often as you like. Publishing switches the cafe to this scan and setup together."}</li>
+            <li><strong>5. Mark useful spots (optional).</strong> Pick a kind such as Power outlet or Restroom, click the floor under the spot, then lift it with the height slider. Drag a pin to move it; Delete removes it. Visitors see these as pins in the room.</li>
+            <li><strong>6. Save and test.</strong> {editingPublished ? "Saving updates the visitor walkthrough immediately. The scan file stays the same." : "Save as often as you like. Publishing switches the cafe to this scan and setup together."}</li>
           </ol>
         </DialogContent></Dialog></div>
     </header>
@@ -159,8 +164,10 @@ export function ScanSetup({ scan, onPublished, onCancel }: { scan: ScanDraft; on
     <div className={`grid min-w-0 gap-3 xl:sticky xl:top-4 ${tall} xl:min-h-[28rem] xl:grid-rows-[minmax(0,1fr)_auto]`}>
       <div className="relative min-h-0">
         <ScanPreview key={scan.id} ref={viewer} src={src} rotation={experience.rotation} scene={editor.scene} testBoundary={testBoundary} onPose={setCurrent} onReady={() => setPreviewReady(true)}
-          mode={drawing ? editor.mode : "walk"} floorY={editor.floorY} sliceHeight={editor.sliceHeight} overlay={editor.overlay} onFloorPointer={editor.onFloorPointer} onFloorClick={editor.onFloorClick} />
+          mode={drawing ? editor.mode : "walk"} floorY={editor.floorY} sliceHeight={editor.sliceHeight}
+          overlay={marking ? markerEditor.overlay : editor.overlay} onFloorPointer={marking ? undefined : editor.onFloorPointer} onFloorClick={marking ? markerEditor.onFloorClick : editor.onFloorClick} />
         {drawing && previewReady && <><WalkToolbar editor={editor} /><WalkViewBar editor={editor} /></>}
+        {marking && previewReady && <MarkerPlacingBar m={markerEditor} />}
       </div>
       <div className="grid gap-2 rounded-card border bg-card p-3 shadow-card">
         <p className="text-xs text-muted-foreground">Click the viewer to move · Drag to look · W/A/S/D walk · Q/E height · Shift faster</p>
@@ -174,7 +181,7 @@ export function ScanSetup({ scan, onPublished, onCancel }: { scan: ScanDraft; on
     </div>
     <div className={`flex min-w-0 flex-col rounded-card border bg-card shadow-card ${tall} xl:min-h-[28rem]`}>
       <nav aria-label="Scan setup steps" className="grid grid-cols-2 gap-2 border-b p-3">
-        {["1 · Orientation", "2 · Entrance", "3 · Walking area", "4 · Tour stops"].map((name, index) => <Button key={name} size="sm" variant={step === index ? "default" : "outline"} onClick={() => setStep(index)} aria-current={step === index ? "step" : undefined}>{name}</Button>)}
+        {["1 · Orientation", "2 · Entrance", "3 · Walking area", "4 · Tour stops", "5 · Markers"].map((name, index) => <Button key={name} size="sm" className={index === 4 ? "col-span-2" : undefined} variant={step === index ? "default" : "outline"} onClick={() => setStep(index)} aria-current={step === index ? "step" : undefined}>{name}</Button>)}
       </nav>
       <div className="grid min-h-0 content-start gap-4 overflow-y-auto p-4 xl:flex-1">
 
@@ -204,8 +211,11 @@ export function ScanSetup({ scan, onPublished, onCancel }: { scan: ScanDraft; on
       <p className="text-sm leading-relaxed text-muted-foreground">Stops are optional. Walk to a useful spot, face what visitors should notice, and give it a simple name such as “Counter” or “Window seating.” Visitors can use Previous and Next to jump between stops and can still explore freely.</p>
       <div className="grid gap-2"><Label htmlFor="stop-name">Name this view</Label><div className="flex flex-wrap gap-2"><Input id="stop-name" className="min-w-40 flex-1" placeholder="Counter, seating, entrance…" maxLength={80} value={label} onChange={(e) => setLabel(e.target.value)} /><Button onClick={addStop} disabled={!previewReady}>Add stop here</Button></div></div>
       {experience.stops.length === 0 && <p className="text-sm text-muted-foreground">No tour stops yet. They are optional.</p>}
+      <Button className="w-fit" variant="outline" onClick={() => setStep(4)}>Next: markers</Button>
       <ol className="grid gap-2">{experience.stops.map((stop, index) => <li key={stop.id} className="flex flex-wrap items-center gap-2 rounded-lg border p-2"><span className="min-w-0 flex-1 text-sm">{index + 1}. {stop.label}{experience.floors?.length ? <span className="text-muted-foreground"> · {scanFloors(experience).find((f) => f.id === (stop.floorId ?? GROUND_FLOOR))?.name}</span> : null}</span><Button variant="ghost" size="icon-sm" aria-label={`Go to ${stop.label}`} onClick={() => viewer.current?.goTo(stop.pose)}><RotateCcw /></Button><Button variant="ghost" size="icon-sm" aria-label={`Move ${stop.label} up`} disabled={index === 0} onClick={() => moveStop(index, -1)}><ArrowUp /></Button><Button variant="ghost" size="icon-sm" aria-label={`Move ${stop.label} down`} disabled={index === experience.stops.length - 1} onClick={() => moveStop(index, 1)}><ArrowDown /></Button><Button variant="ghost" size="icon-sm" aria-label={`Remove ${stop.label}`} onClick={() => update({ ...experience, stops: experience.stops.filter((item) => item.id !== stop.id) })}><Trash2 /></Button></li>)}</ol>
     </div>}
+
+    {step === 4 && <MarkerPanel m={markerEditor} editor={editor} previewReady={previewReady} />}
       </div>
       <footer className="grid gap-2 border-t bg-card p-3">
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
