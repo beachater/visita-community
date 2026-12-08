@@ -514,6 +514,7 @@ export type Database = {
       }
       platform_settings: {
         Row: {
+          buildings_3d: boolean
           id: boolean
           google_maps: boolean
           in_app_directions: boolean
@@ -524,6 +525,7 @@ export type Database = {
           vouchers_enabled: boolean
         }
         Insert: {
+          buildings_3d?: boolean
           id?: boolean
           google_maps?: boolean
           in_app_directions?: boolean
@@ -534,6 +536,7 @@ export type Database = {
           vouchers_enabled?: boolean
         }
         Update: {
+          buildings_3d?: boolean
           id?: boolean
           google_maps?: boolean
           in_app_directions?: boolean

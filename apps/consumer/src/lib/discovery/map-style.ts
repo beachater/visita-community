@@ -1,4 +1,4 @@
-import type { StyleSpecification } from "maplibre-gl";
+import type { LayerSpecification, StyleSpecification } from "maplibre-gl";
 import { layers, namedFlavor } from "@protomaps/basemaps";
 
 // The discovery map's basemap: a Protomaps vector extract of Cagayan de Oro
@@ -36,4 +36,40 @@ export function mapStyle(basemapUrl: string): StyleSpecification {
     },
     layers: layers("protomaps", flavor, { lang: "en" }),
   };
+}
+
+/**
+ * 3D buildings (approved 2026-12-08, behind the admin "3D buildings" switch):
+ * OpenStreetMap's building shapes drawn as blocks from zoom 15, rising between
+ * zoom 15 and 16 (below that the tiles merge buildings and round heights).
+ * Buildings without a height in OpenStreetMap get one storey (4 m); the
+ * mapped landmarks (malls, hotels, towers) stand taller. Added under the
+ * labels, so street and place names stay readable; Visita's pins are HTML
+ * markers above the map, so buildings never hide them.
+ */
+export const BUILDINGS_3D_ID = "buildings-3d";
+
+export function buildings3dLayer(): LayerSpecification {
+  const height = ["coalesce", ["get", "height"], 4];
+  return {
+    id: BUILDINGS_3D_ID,
+    type: "fill-extrusion",
+    source: "protomaps",
+    "source-layer": "buildings",
+    minzoom: 15,
+    filter: ["in", ["get", "kind"], ["literal", ["building", "building_part"]]],
+    paint: {
+      // A soft grey, a little darker for tall buildings, so landmarks read.
+      "fill-extrusion-color": ["interpolate", ["linear"], height, 0, "#e3e7ec", 40, "#c9d2dc"],
+      "fill-extrusion-height": ["interpolate", ["linear"], ["zoom"], 15, 0, 16, height],
+      "fill-extrusion-base": ["interpolate", ["linear"], ["zoom"], 15, 0, 16, ["coalesce", ["get", "min_height"], 0]],
+      "fill-extrusion-opacity": 0.9,
+      "fill-extrusion-vertical-gradient": true,
+    },
+  } as unknown as LayerSpecification;
+}
+
+/** The first label layer: 3D buildings go just under it. */
+export function firstLabelLayer(layerIds: { id: string; type: string }[]): string | undefined {
+  return layerIds.find((l) => l.type === "symbol")?.id;
 }

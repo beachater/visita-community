@@ -10,16 +10,17 @@ import { ContactSettings } from "./ContactSettings";
 // One row in platform_settings; everyone reads it, only admins can change it.
 // The Map section (approved 2026-12-05) puts Google Maps behind a switch.
 
-type Flag = "google_maps" | "other_cafes" | "in_app_directions";
+type Flag = "google_maps" | "other_cafes" | "in_app_directions" | "buildings_3d";
 
 interface Settings {
   google_maps: boolean;
   other_cafes: boolean;
   in_app_directions: boolean;
+  buildings_3d: boolean;
   updated_at: string;
 }
 
-const COLUMNS = "google_maps, other_cafes, in_app_directions, updated_at";
+const COLUMNS = "google_maps, other_cafes, in_app_directions, buildings_3d, updated_at";
 
 const SWITCHES: { flag: Flag; title: string; help: string; on: string; off: string }[] = [
   {
@@ -42,6 +43,13 @@ const SWITCHES: { flag: Flag; title: string; help: string; on: string; off: stri
     help: 'On: "Get directions" shows the route inside Visita (drawn on the Google map, or Google\'s embedded map when Google Maps is off), with a button to open Google Maps for turn-by-turn. Off: it opens Google Maps (or offers Apple Maps on Apple devices).',
     on: "Directions on the map turned on",
     off: "Directions on the map turned off",
+  },
+  {
+    flag: "buildings_3d",
+    title: "3D buildings",
+    help: "On the standard map, buildings rise in 3D when visitors zoom in close (from OpenStreetMap; most are one storey, landmarks stand taller). Visitors tilt with two fingers or a right-drag. Off on low-end phones either way. Google Maps shows its own buildings.",
+    on: "3D buildings turned on",
+    off: "3D buildings turned off",
   },
 ];
 

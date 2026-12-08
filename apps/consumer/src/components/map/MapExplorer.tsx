@@ -14,7 +14,7 @@ import { defaultMode, fetchRoute, googleMapConfig, type OtherCafe, type RouteRes
 import { DEFAULT_SETTINGS, loadPlatformSettings, type PlatformSettings } from "@/lib/settings/platform";
 import { googleMapsUrl } from "@/lib/venue/directions";
 import { $demanded, $saved } from "@/lib/visitor/stores";
-import { CDO_BOUNDS, CDO_CENTER, mapStyle } from "@/lib/discovery/map-style";
+import { BUILDINGS_3D_ID, buildings3dLayer, CDO_BOUNDS, CDO_CENTER, firstLabelLayer, mapStyle } from "@/lib/discovery/map-style";
 import { pinnable, toWalkthrough, type MapVenue } from "@/lib/discovery/venues";
 import { getDeviceProfile } from "@/lib/splat/device";
 import { splatSrc } from "@/lib/splat/source";
@@ -321,12 +321,33 @@ export function MapExplorer({ mode, title, lede }: Props) {
   const attachMap = useCallback((map: MapRef | null) => {
     mapRef.current = map;
     map?.on("click", closeAll);
+    // A reloaded style drops added layers: put 3D buildings back if they're on.
+    map?.on("style.load", () => apply3d.current());
+    if (map) apply3d.current();
     // ?debug exposes the map and its errors in the console for troubleshooting.
     if (map && new URLSearchParams(location.search).has("debug")) {
       (window as unknown as { visitaMap?: MapRef }).visitaMap = map;
       map.on("error", (e) => console.error("[visita-map]", e.error?.message ?? e));
     }
   }, [closeAll]);
+
+  // 3D buildings (admin switch, 2026-12-08): on the standard map only, and not
+  // on phones that already struggle (the same low-end check as the walkthrough).
+  const buildings3d = Boolean(settings?.buildings3d) && !profile.lowEnd;
+  const apply3d = useRef(() => {});
+  apply3d.current = () => {
+    const map = mapRef.current;
+    if (!map) return;
+    try {
+      const has = Boolean(map.getLayer(BUILDINGS_3D_ID));
+      if (buildings3d && !has) map.addLayer(buildings3dLayer(), firstLabelLayer(map.getStyle().layers));
+      if (!buildings3d && has) map.removeLayer(BUILDINGS_3D_ID);
+    } catch {
+      // The style is still loading: try again once it has.
+      map.once("styledata", () => apply3d.current());
+    }
+  };
+  useEffect(() => apply3d.current(), [buildings3d]);
 
   // The walkthrough is a history entry at /cafe/<slug>; Back closes it.
   const openWalkthrough = (v: MapVenue) => {
