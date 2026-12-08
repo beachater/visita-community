@@ -28,6 +28,7 @@ import { Vouchers } from "@/pages/admin/Vouchers";
 import { Rewards } from "@/pages/venue/Rewards";
 import { VenueForm } from "@/pages/admin/VenueForm";
 import { ScanWorkspace } from "@/pages/admin/ScanWorkspace";
+import { ScanSetupPage } from "@/pages/admin/ScanSetupPage";
 import { Venues } from "@/pages/admin/Venues";
 import { Analytics } from "@/pages/venue/Analytics";
 import { MonthlySummary } from "@/pages/venue/MonthlySummary";
@@ -91,7 +92,7 @@ function Shell() {
   );
 }
 
-function RequireSignIn() {
+function RequireSignIn({ bare = false }: { bare?: boolean }) {
   const { session, loading, accessError, refreshAccess } = useAuth();
   const location = useLocation();
   if (loading) return <Centered><p className="text-muted-foreground">Loading…</p></Centered>;
@@ -107,7 +108,8 @@ function RequireSignIn() {
         </div>
       </Centered>
     );
-  return <Shell />;
+  // bare: full-screen tools (the walkthrough setup) without the admin frame.
+  return bare ? <Outlet /> : <Shell />;
 }
 
 function RequireAdmin({ children }: { children: ReactNode }) {
@@ -128,6 +130,9 @@ export function App() {
       <BrowserRouter>
         <Routes>
           <Route path="/sign-in" element={<SignIn />} />
+          <Route element={<RequireSignIn bare />}>
+            <Route path="admin/venues/:venueId/scan/:scanId/setup" element={<RequireAdmin><ScanSetupPage /></RequireAdmin>} />
+          </Route>
           <Route element={<RequireSignIn />}>
             <Route index element={<Home />} />
             <Route path="claim" element={<ClaimPage />} />

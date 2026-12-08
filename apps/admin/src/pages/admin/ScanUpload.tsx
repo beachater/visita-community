@@ -5,7 +5,8 @@ import { Input } from "@visita/ui/input";
 import { Label } from "@visita/ui/label";
 import { uploadScanFile } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
-import { ScanSetup, type ScanDraft } from "./ScanSetup";
+import { Link, useNavigate } from "react-router";
+import type { ScanDraft } from "./ScanSetup";
 import { PublishedScan } from "./PublishedScan";
 
 const mb = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(1)} MB`;
@@ -18,7 +19,7 @@ export function ScanUpload({ venue, refreshToken, onDone }: { venue: { id: strin
   const [error, setError] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<ScanDraft[]>([]);
   const [published, setPublished] = useState<ScanDraft | null>(null);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const navigate = useNavigate();
 
   const loadDrafts = async () => {
     const { data, error: issue } = await supabase.from("venue_scans")
@@ -28,7 +29,6 @@ export function ScanUpload({ venue, refreshToken, onDone }: { venue: { id: strin
     const nextDrafts = (data ?? []).filter((row) => row.status === "draft");
     setDrafts(nextDrafts);
     setPublished((data ?? []).find((row) => row.status === "published") ?? null);
-    setSelectedId((id) => id && nextDrafts.some((row) => row.id === id) ? id : nextDrafts[0]?.id ?? null);
   };
   useEffect(() => { void loadDrafts(); }, [venue.id, refreshToken]);
 
@@ -51,9 +51,9 @@ export function ScanUpload({ venue, refreshToken, onDone }: { venue: { id: strin
       if (issue) throw new Error(`Files uploaded, but setup draft creation failed: ${issue.message}`);
       toast.success(`Scan v${f.version} uploaded as a draft`);
       setFull(null); setPreview(null);
-      await loadDrafts();
-      setSelectedId(draft.id);
       onDone();
+      // Straight to the full-screen setup for the new draft.
+      navigate(`/admin/venues/${venue.id}/scan/${draft.id}/setup`);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "The upload failed.");
     } finally { setProgress(null); }
@@ -81,9 +81,9 @@ export function ScanUpload({ venue, refreshToken, onDone }: { venue: { id: strin
       <Button className="w-fit" onClick={() => void upload()} disabled={progress !== null || !full}>{progress ? "Uploading…" : "Upload draft scan"}</Button>
     </section></details>
     {drafts.length > 0 && <div className="grid gap-3">
-      <div className="flex flex-wrap gap-2">{drafts.map((draft) => <Button key={draft.id} variant={selectedId === draft.id ? "default" : "outline"} onClick={() => setSelectedId(draft.id)}>Draft v{draft.version}</Button>)}</div>
-      {drafts.filter((draft) => draft.id === selectedId).map((draft) => <ScanSetup key={draft.id} scan={draft} onPublished={() => { void loadDrafts(); onDone(); }} />)}
+      <h2 className="text-lg font-semibold">Drafts</h2>
+      <ul className="grid gap-2">{drafts.map((draft) => <li key={draft.id} className="flex flex-wrap items-center gap-3 rounded-card border bg-card p-4 shadow-card"><span className="min-w-0 flex-1"><b>Draft scan v{draft.version}</b><span className="block text-sm text-muted-foreground">Set up the entrance, walking area, stops and markers, then publish.</span></span><Button asChild><Link to={`/admin/venues/${venue.id}/scan/${draft.id}/setup`}>Set up and publish</Link></Button></li>)}</ul>
     </div>}
-    {published && <PublishedScan scan={published} onUpdated={() => { void loadDrafts(); onDone(); }} />}
+    {published && <PublishedScan scan={published} />}
   </div>;
 }

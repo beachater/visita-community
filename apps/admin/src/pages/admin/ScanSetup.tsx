@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { ArrowDown, ArrowUp, CircleHelp, Maximize2, Minimize2, RotateCcw, Trash2 } from "lucide-react";
+import { Link } from "react-router";
+import { ArrowDown, ArrowLeft, ArrowUp, CircleHelp, Maximize2, Minimize2, RotateCcw, Trash2 } from "lucide-react";
 import type { Json, Point2, ScanExperience, ScanFloor, ScanMarker, ScanObstacle, ScanPose, ScanStairs, ScanStop } from "@visita/shared-types";
 import { emptyScanExperience, eyeHeight, GROUND_FLOOR, parseScanExperience, scanExperienceError, scanFloors } from "@visita/shared-types";
 import { Button } from "@visita/ui/button";
@@ -40,7 +41,12 @@ function readDraft(raw: Json): ScanExperience {
   };
 }
 
-export function ScanSetup({ scan, onPublished, onCancel }: { scan: ScanDraft; onPublished: () => void; onCancel?: () => void }) {
+/**
+ * page: the walkthrough setup as its own full-screen page (approved
+ * 2026-12-08), with a slim top bar instead of the admin frame and the preview
+ * filling the screen.
+ */
+export function ScanSetup({ scan, onPublished, onCancel, page }: { scan: ScanDraft; onPublished: () => void; onCancel?: () => void; page?: { title: string; backHref: string } }) {
   const editingPublished = scan.status === "published";
   const hasSavedSetup = parseScanExperience(scan.experience) !== null;
   const viewer = useRef<ScanPreviewHandle>(null);
@@ -143,11 +149,23 @@ export function ScanSetup({ scan, onPublished, onCancel }: { scan: ScanDraft; on
     return () => window.removeEventListener("keydown", close);
   }, [expanded]);
 
-  const tall = expanded ? "xl:h-[calc(100dvh-7rem)]" : "xl:h-[calc(100dvh-16rem)]";
-  return <section className={expanded ? "fixed inset-0 z-50 grid min-w-0 content-start gap-4 overflow-y-auto bg-background p-4" : "grid min-w-0 gap-4"} aria-labelledby="setup-h">
-    <header className="flex flex-wrap items-start justify-between gap-3">
-      <div><h3 id="setup-h" className="text-xl font-semibold">{editingPublished ? hasSavedSetup ? "Edit published" : "Set up existing" : "Set up"} scan v{scan.version}</h3><p className="text-sm text-muted-foreground">{editingPublished ? "Adjust the walkthrough for this scan. Visitors keep seeing the current setup until you save." : "Prepare the entrance, safe walking area, and optional guided stops before this scan goes live."}</p></div>
-      <div className="hidden flex-wrap gap-2 lg:flex"><Button variant="outline" onClick={() => setExpanded(!expanded)}>{expanded ? <><Minimize2 /> Exit full screen</> : <><Maximize2 /> Full screen</>}</Button>
+  // Leaving the page with unsaved changes asks first.
+  useEffect(() => {
+    if (!page || !dirty) return;
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [page, dirty]);
+
+  const tall = page ? "h-full" : expanded ? "xl:h-[calc(100dvh-7rem)]" : "xl:h-[calc(100dvh-16rem)]";
+  const heading = `${editingPublished ? hasSavedSetup ? "Edit published" : "Set up existing" : "Set up"} scan v${scan.version}`;
+  return <section className={page ? "flex h-dvh min-w-0 flex-col gap-3 bg-background p-3" : expanded ? "fixed inset-0 z-50 grid min-w-0 content-start gap-4 overflow-y-auto bg-background p-4" : "grid min-w-0 gap-4"} aria-labelledby="setup-h">
+    <header className={page ? "flex min-h-14 flex-wrap items-center gap-3 rounded-card border bg-card px-3 py-2 shadow-card" : "flex flex-wrap items-start justify-between gap-3"}>
+      {page ? <>
+        <Button asChild variant="ghost" size="sm"><Link to={page.backHref} onClick={(e) => { if (dirty && !window.confirm("Leave without saving your changes?")) e.preventDefault(); }}><ArrowLeft /> Back</Link></Button>
+        <div className="min-w-0 flex-1"><h1 id="setup-h" className="truncate font-display text-lg font-bold leading-tight">{page.title} · {heading}</h1><p className="truncate text-xs text-muted-foreground">{editingPublished ? "Visitors keep seeing the current setup until you save." : "Nothing goes live until you publish."}</p></div>
+      </> : <div><h3 id="setup-h" className="text-xl font-semibold">{heading}</h3><p className="text-sm text-muted-foreground">{editingPublished ? "Adjust the walkthrough for this scan. Visitors keep seeing the current setup until you save." : "Prepare the entrance, safe walking area, and optional guided stops before this scan goes live."}</p></div>}
+      <div className="hidden flex-wrap gap-2 lg:flex">{!page && <Button variant="outline" onClick={() => setExpanded(!expanded)}>{expanded ? <><Minimize2 /> Exit full screen</> : <><Maximize2 /> Full screen</>}</Button>}
       <Dialog><DialogTrigger asChild><Button variant="outline"><CircleHelp /> How to set up a scan</Button></DialogTrigger>
         <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-2xl"><DialogHeader><DialogTitle>Walkthrough setup guide</DialogTitle><DialogDescription>Use the large preview as if you were walking through the cafe. Your changes stay in a draft until you publish.</DialogDescription></DialogHeader>
           <ol className="grid gap-3 text-sm leading-relaxed">
@@ -160,8 +178,8 @@ export function ScanSetup({ scan, onPublished, onCancel }: { scan: ScanDraft; on
           </ol>
         </DialogContent></Dialog></div>
     </header>
-    {!wide ? <UseAComputerNotice /> : <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(22rem,27rem)] xl:items-start">
-    <div className={`grid min-w-0 gap-3 xl:sticky xl:top-4 ${tall} xl:min-h-[28rem] xl:grid-rows-[minmax(0,1fr)_auto]`}>
+    {!wide ? <UseAComputerNotice /> : <div className={page ? "grid min-h-0 min-w-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(22rem,26rem)] gap-3" : "grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(22rem,27rem)] xl:items-start"}>
+    <div className={page ? "grid min-h-0 min-w-0 grid-rows-[minmax(0,1fr)_auto] gap-3" : `grid min-w-0 gap-3 xl:sticky xl:top-4 ${tall} xl:min-h-[28rem] xl:grid-rows-[minmax(0,1fr)_auto]`}>
       <div className="relative min-h-0">
         <ScanPreview key={scan.id} ref={viewer} src={src} rotation={experience.rotation} scene={editor.scene} testBoundary={testBoundary} onPose={setCurrent} onReady={() => setPreviewReady(true)}
           mode={drawing ? editor.mode : "walk"} floorY={editor.floorY} sliceHeight={editor.sliceHeight}
@@ -179,11 +197,11 @@ export function ScanSetup({ scan, onPublished, onCancel }: { scan: ScanDraft; on
         </div></details>
       </div>
     </div>
-    <div className={`flex min-w-0 flex-col rounded-card border bg-card shadow-card ${tall} xl:min-h-[28rem]`}>
+    <div className={`flex min-w-0 flex-col rounded-card border bg-card shadow-card ${page ? "min-h-0" : `${tall} xl:min-h-[28rem]`}`}>
       <nav aria-label="Scan setup steps" className="grid grid-cols-2 gap-2 border-b p-3">
         {["1 · Orientation", "2 · Entrance", "3 · Walking area", "4 · Tour stops", "5 · Markers"].map((name, index) => <Button key={name} size="sm" className={index === 4 ? "col-span-2" : undefined} variant={step === index ? "default" : "outline"} onClick={() => setStep(index)} aria-current={step === index ? "step" : undefined}>{name}</Button>)}
       </nav>
-      <div className="grid min-h-0 content-start gap-4 overflow-y-auto p-4 xl:flex-1">
+      <div className={`grid min-h-0 content-start gap-4 overflow-y-auto p-4 ${page ? "flex-1" : "xl:flex-1"}`}>
 
     {step === 0 && <div className="grid gap-4">
       <h4 className="text-lg font-semibold">Make the room upright</h4>
