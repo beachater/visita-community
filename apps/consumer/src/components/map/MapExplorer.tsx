@@ -175,6 +175,16 @@ export function MapExplorer({ mode, title, lede }: Props) {
   const cardVenue = useLatest(selectedVenue);
   const pinCard = usePresence(Boolean(selectedVenue && !desktop && !routeTo), 280);
   const anySelected = Boolean(selectedVenue || selectedOther);
+  const wasSelected = useRef(false);
+  useEffect(() => {
+    if (routeTo) lastSearch.current = null;
+    if (wasSelected.current && !anySelected && !routeTo && lastSearch.current) {
+      setResume({ query: lastSearch.current, key: Date.now() });
+      lastSearch.current = null;
+    }
+    wasSelected.current = anySelected;
+  }, [anySelected, routeTo]);
+  const fromSearch = { onPick: (v: MapVenue, q: string) => { select(v); lastSearch.current = q || null; }, onPickOther: (c: OsmCafe, q: string) => { selectOsm(c); lastSearch.current = q || null; } };
   const selectedDistance = selectedVenue ? (withDistance([selectedVenue], here)[0]?.distance ?? null) : null;
   useEffect(() => {
     if (mode !== "hero" || !(selectedVenue || selectedOther || routeTo) || !cardRef.current) return;
@@ -210,7 +220,13 @@ export function MapExplorer({ mode, title, lede }: Props) {
     return names.length ? { filters: names } : {};
   };
 
+  // Search state (2026-12-08): a cafe picked from search remembers the words
+  // typed; when its card closes, the search comes back with them. Tapping a
+  // pin directly or starting directions forgets them.
+  const lastSearch = useRef<string | null>(null);
+  const [resume, setResume] = useState<{ query: string; key: number } | null>(null);
   const select = useCallback((v: MapVenue) => {
+    lastSearch.current = null;
     setSelected(v.slug);
     setSelectedOther(null);
     setRouteTo(null);
@@ -222,6 +238,7 @@ export function MapExplorer({ mode, title, lede }: Props) {
     }
   }, []);
   const selectOther = useCallback((o: OtherCafe) => {
+    lastSearch.current = null;
     setSelectedOther(o);
     setSelected(null);
     setRouteTo(null);
@@ -296,7 +313,7 @@ export function MapExplorer({ mode, title, lede }: Props) {
   const phoneHead = data && mode === "hero" && !railMode && (
     <>
       {/* Search here honours the chips and filters, so they narrow the results as you type. */}
-      <SearchBar others={showOsmCafes ? osmCafes : []} onPickOther={selectOsm} venues={visibleResult.shown} onPick={select} home inline onOpenChange={setSheetSearching} after={<MenuButton />} below={
+      <SearchBar others={showOsmCafes ? osmCafes : []} {...fromSearch} resume={!desktop ? resume : null} venues={visibleResult.shown} home inline onOpenChange={setSheetSearching} after={<MenuButton />} below={
       <div className="mt-2.5 flex gap-2 overflow-x-auto [scrollbar-width:none]" aria-label="Quick cafe filters">
         <button type="button" className={cn(sheetChip, threeDOnly && "bg-foreground text-white")} aria-pressed={threeDOnly} onClick={toggleThreeD}>
           <Box className="size-4" aria-hidden="true" /> 3D only
@@ -478,7 +495,7 @@ export function MapExplorer({ mode, title, lede }: Props) {
     >
       {railMode && data && (
         <HomeRail
-          search={(wide) => <SearchBar others={showOsmCafes ? osmCafes : []} onPickOther={selectOsm} venues={venues} onPick={select} rail wide={wide} />}
+          search={(wide) => <SearchBar others={showOsmCafes ? osmCafes : []} {...fromSearch} resume={desktop ? resume : null} venues={venues} rail wide={wide} />}
           details={sidePanel}
           showOtherCafes={(useGoogle && Boolean(settings?.otherCafes)) || osmCafes.length > 0}
           onBack={closeAll}
@@ -589,7 +606,7 @@ export function MapExplorer({ mode, title, lede }: Props) {
         style={mode === "full" ? { top: "max(0.75rem, env(safe-area-inset-top))" } : undefined}
       >
         {/* Phone home: search and filters live in the sheet (phoneHead); /explore's full mode keeps its search here. */}
-        {data && mode !== "hero" && <SearchBar others={showOsmCafes ? osmCafes : []} onPickOther={selectOsm} venues={venues} onPick={select} />}
+        {data && mode !== "hero" && <SearchBar others={showOsmCafes ? osmCafes : []} {...fromSearch} resume={resume} venues={venues} />}
         {mode === "hero" && <div className="relative z-10">{browseDock}</div>}
       </div>}
 
