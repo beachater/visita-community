@@ -1,9 +1,10 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { Search, X } from "lucide-react";
+import { Coffee, Search, X } from "lucide-react";
 import { cn } from "@visita/ui/utils";
 import { useStore } from "@nanostores/react";
 import { track } from "@/lib/analytics/track";
-import { normalize, searchVenues } from "@/lib/discovery/search";
+import { normalize, searchOtherCafes, searchVenues } from "@/lib/discovery/search";
+import type { OsmCafe } from "@/lib/discovery/other-cafes";
 import type { MapVenue } from "@/lib/discovery/venues";
 import { $recent } from "@/lib/visitor/stores";
 import { VenueList } from "./VenueList";
@@ -30,9 +31,12 @@ interface Props {
   onOpenChange?: (open: boolean) => void;
   /** Beside the field, e.g. your picture in the phone sheet. */
   after?: ReactNode;
+  /** Cafes not on Visita yet (OpenStreetMap), searched too and listed after Visita's own. */
+  others?: OsmCafe[];
+  onPickOther?: (c: OsmCafe) => void;
 }
 
-export function SearchBar({ venues, onPick, home = false, rail = false, wide = false, inline = false, after, below, onOpenChange }: Props) {
+export function SearchBar({ venues, onPick, home = false, rail = false, wide = false, inline = false, after, below, onOpenChange, others = [], onPickOther }: Props) {
   const [query, setQuery] = useState("");
   const [open, setOpenState] = useState(false);
   const setOpen = (value: boolean) => {
@@ -44,6 +48,7 @@ export function SearchBar({ venues, onPick, home = false, rail = false, wide = f
   const inputRef = useRef<HTMLInputElement>(null);
 
   const results = useMemo(() => searchVenues(venues, query), [venues, query]);
+  const otherResults = useMemo(() => (onPickOther ? searchOtherCafes(others, query) : []), [others, query, onPickOther]);
   const recent = useMemo(
     () => recentSlugs.map((s) => venues.find((v) => v.slug === s)).filter((v): v is MapVenue => Boolean(v)),
     [recentSlugs, venues],
@@ -72,6 +77,12 @@ export function SearchBar({ venues, onPick, home = false, rail = false, wide = f
     inputRef.current?.blur();
     onPick(v);
   };
+  const pickOther = (c: OsmCafe) => {
+    setOpen(false);
+    setQuery("");
+    inputRef.current?.blur();
+    onPickOther?.(c);
+  };
 
   return (
     <div
@@ -96,6 +107,7 @@ export function SearchBar({ venues, onPick, home = false, rail = false, wide = f
               inputRef.current?.blur();
             }
             if (e.key === "Enter" && results[0]) pick(results[0]);
+            else if (e.key === "Enter" && otherResults[0]) pickOther(otherResults[0]);
           }}
           placeholder={home || rail ? "Search cafes in CDO" : "Where do you want to go today?"}
           aria-controls={listId}
@@ -138,6 +150,24 @@ export function SearchBar({ venues, onPick, home = false, rail = false, wide = f
           )}>
           {showingRecent && <p className="px-1 pt-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">Recently viewed</p>}
           <VenueList venues={list} onPick={pick} empty={`No cafes on Visita match "${query.trim()}" yet.`} />
+          {!showingRecent && otherResults.length > 0 && (
+            <section aria-label="Not on Visita yet" className="mt-1 border-t border-border/70 pt-2 pb-1">
+              <p className="px-1 pb-1 text-xs font-bold uppercase tracking-wider text-muted-foreground">Not on Visita yet</p>
+              <ul className="grid">
+                {otherResults.map((c) => (
+                  <li key={c.id}>
+                    <button type="button" onClick={() => pickOther(c)} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-1 py-2 text-left hover:bg-white/70">
+                      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground" aria-hidden="true"><Coffee className="size-4" /></span>
+                      <span className="grid min-w-0">
+                        <span className="truncate text-sm font-semibold">{c.name}</span>
+                        {c.address && <span className="truncate text-xs text-muted-foreground">{c.address}</span>}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </div>
       )}
     </div>

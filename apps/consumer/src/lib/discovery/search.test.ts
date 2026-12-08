@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { venue } from "./fixtures";
-import { normalize, searchVenues } from "./search";
+import { normalize, searchOtherCafes, searchVenues } from "./search";
 
 const sonnys = venue({ slug: "sonnys", name: "Sonny's Coffee + Diner", searchTerms: ["sonnys diner"], scanned: true });
 const elysee = venue({ slug: "elysee-cafe", name: "Elysée Cafe", address: "Elysée Cafe, Cagayan de Oro", scanned: false });
@@ -30,4 +30,21 @@ describe("searchVenues", () => {
   it("prefers a match at the start of the name", () =>
     expect(searchVenues([litos, ustp], "ustp").map((v) => v.slug)).toEqual(["ustp-cafeteria"]));
   it("matches every word of a multi-word query", () => expect(searchVenues(all, "lito meals").map((v) => v.slug)).toEqual(["litos"]));
+});
+
+describe("searchOtherCafes", () => {
+  const cafes = [
+    { name: "Bo's Coffee", address: "Limketkai Center" },
+    { name: "Brew Master Cafe", address: "Corrales Avenue" },
+    { name: "Café Mila", address: null },
+  ];
+  it("matches by name, accents ignored, best match first", () => {
+    expect(searchOtherCafes(cafes, "bos").map((c) => c.name)).toEqual(["Bo's Coffee"]);
+    expect(searchOtherCafes(cafes, "cafe").map((c) => c.name)).toEqual(["Café Mila", "Brew Master Cafe"]);
+  });
+  it("matches by address and needs every word", () => {
+    expect(searchOtherCafes(cafes, "corrales").map((c) => c.name)).toEqual(["Brew Master Cafe"]);
+    expect(searchOtherCafes(cafes, "brew limketkai")).toEqual([]);
+    expect(searchOtherCafes(cafes, "  ")).toEqual([]);
+  });
 });

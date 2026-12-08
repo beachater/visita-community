@@ -296,7 +296,7 @@ export function MapExplorer({ mode, title, lede }: Props) {
   const phoneHead = data && mode === "hero" && !railMode && (
     <>
       {/* Search here honours the chips and filters, so they narrow the results as you type. */}
-      <SearchBar venues={visibleResult.shown} onPick={select} home inline onOpenChange={setSheetSearching} after={<MenuButton />} below={
+      <SearchBar others={showOsmCafes ? osmCafes : []} onPickOther={selectOsm} venues={visibleResult.shown} onPick={select} home inline onOpenChange={setSheetSearching} after={<MenuButton />} below={
       <div className="mt-2.5 flex gap-2 overflow-x-auto [scrollbar-width:none]" aria-label="Quick cafe filters">
         <button type="button" className={cn(sheetChip, threeDOnly && "bg-foreground text-white")} aria-pressed={threeDOnly} onClick={toggleThreeD}>
           <Box className="size-4" aria-hidden="true" /> 3D only
@@ -478,7 +478,7 @@ export function MapExplorer({ mode, title, lede }: Props) {
     >
       {railMode && data && (
         <HomeRail
-          search={(wide) => <SearchBar venues={venues} onPick={select} rail wide={wide} />}
+          search={(wide) => <SearchBar others={showOsmCafes ? osmCafes : []} onPickOther={selectOsm} venues={venues} onPick={select} rail wide={wide} />}
           details={sidePanel}
           showOtherCafes={(useGoogle && Boolean(settings?.otherCafes)) || osmCafes.length > 0}
           onBack={closeAll}
@@ -589,7 +589,7 @@ export function MapExplorer({ mode, title, lede }: Props) {
         style={mode === "full" ? { top: "max(0.75rem, env(safe-area-inset-top))" } : undefined}
       >
         {/* Phone home: search and filters live in the sheet (phoneHead); /explore's full mode keeps its search here. */}
-        {data && mode !== "hero" && <SearchBar venues={venues} onPick={select} />}
+        {data && mode !== "hero" && <SearchBar others={showOsmCafes ? osmCafes : []} onPickOther={selectOsm} venues={venues} onPick={select} />}
         {mode === "hero" && <div className="relative z-10">{browseDock}</div>}
       </div>}
 
