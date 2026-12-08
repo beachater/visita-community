@@ -46,6 +46,8 @@ interface Props {
   route: Coords[] | null;
   /** Space the panels over the map take, so routes and panning stay visible. */
   padding: { top: number; right: number; bottom: number; left: number };
+  /** Room panels take when locating (the phone sheet included), read at the time of the tap. */
+  locatePadding?: () => { top: number; right: number; bottom: number; left: number };
   controlsClassName?: string;
   controlsPosition: "bottom-right" | "top-right";
   handle: Ref<GoogleMapHandle>;
@@ -63,7 +65,18 @@ export function GoogleMapView(props: Props) {
   );
 }
 
-function MapInner({ mapId, pins, selected, onSelect, othersClickable, selectedOther, onSelectPlace, onMapClick, onLocate, onLocateError, here, route, padding, controlsClassName, controlsPosition, handle }: Props) {
+/** A centre that puts `c` in the middle of the area the panels leave free. */
+function clearCentre(map: google.maps.Map, c: google.maps.LatLngLiteral, padding: Props["padding"]): google.maps.LatLngLiteral | google.maps.LatLng {
+  const proj = map.getProjection();
+  const zoom = map.getZoom();
+  if (!proj || zoom == null) return c;
+  const scale = 2 ** zoom;
+  const p = proj.fromLatLngToPoint(c);
+  if (!p) return c;
+  return proj.fromPointToLatLng(new google.maps.Point(p.x + (padding.right - padding.left) / 2 / scale, p.y + (padding.bottom - padding.top) / 2 / scale)) ?? c;
+}
+
+function MapInner({ mapId, pins, selected, onSelect, othersClickable, selectedOther, onSelectPlace, onMapClick, onLocate, onLocateError, here, route, padding, locatePadding, controlsClassName, controlsPosition, handle }: Props) {
   const map = useMap();
 
   const onClick = (e: MapMouseEvent) => {
@@ -83,14 +96,7 @@ function MapInner({ mapId, pins, selected, onSelect, othersClickable, selectedOt
         if (!map) return;
         // One move to a centre offset clear of the panels (was panTo + panBy, two
         // animated steps); jump instead of gliding under reduced motion.
-        const proj = map.getProjection();
-        const zoom = map.getZoom();
-        let target: google.maps.LatLngLiteral | google.maps.LatLng = c;
-        if (proj && zoom != null) {
-          const scale = 2 ** zoom;
-          const p = proj.fromLatLngToPoint(c);
-          if (p) target = proj.fromPointToLatLng(new google.maps.Point(p.x + (padding.right - padding.left) / 2 / scale, p.y + (padding.bottom - padding.top) / 2 / scale)) ?? c;
-        }
+        const target = clearCentre(map, c, padding);
         if (prefersReducedMotion()) map.setCenter(target);
         else map.panTo(target);
       },
@@ -137,7 +143,7 @@ function MapInner({ mapId, pins, selected, onSelect, othersClickable, selectedOt
         {here && <GoogleLocationDot fix={here} />}
         <RouteLine path={route} />
       </GoogleMap>
-      <Controls className={controlsClassName} position={controlsPosition} onLocate={onLocate} onLocateError={onLocateError} />
+      <Controls className={controlsClassName} position={controlsPosition} onLocate={onLocate} onLocateError={onLocateError} padding={locatePadding ?? (() => padding)} />
     </>
   );
 }
@@ -178,7 +184,7 @@ function RouteLine({ path }: { path: Coords[] | null }) {
 const positionClasses = { "top-right": "top-2 right-2", "bottom-right": "bottom-10 right-2" };
 
 /** The same zoom and locate buttons as today's map. */
-function Controls({ className, position, onLocate, onLocateError }: { className?: string; position: "bottom-right" | "top-right"; onLocate: (c: Coords) => void; onLocateError: (error: GeolocationPositionError | null) => void }) {
+function Controls({ className, position, onLocate, onLocateError, padding }: { className?: string; position: "bottom-right" | "top-right"; onLocate: (c: Coords) => void; onLocateError: (error: GeolocationPositionError | null) => void; padding?: () => Props["padding"] }) {
   const map = useMap();
   const [locating, setLocating] = useState(false);
   const zoomBy = (d: number) => map?.setZoom((map.getZoom() ?? START_ZOOM) + d);
@@ -188,8 +194,9 @@ function Controls({ className, position, onLocate, onLocateError }: { className?
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         const c = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-        map?.panTo(c);
         map?.setZoom(15);
+        // Centre within the area the panels (and the phone sheet) leave free.
+        if (map) map.panTo(padding ? clearCentre(map, c, padding()) : c);
         onLocate(c);
         setLocating(false);
       },

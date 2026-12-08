@@ -826,6 +826,8 @@ type MapControlsProps = {
   onLocate?: (coords: { longitude: number; latitude: number }) => void;
   /** Visita (2026-12-08): locating failed; null when the browser has no geolocation. */
   onLocateError?: (error: GeolocationPositionError | null) => void;
+  /** Visita (2026-12-08): room panels take, so the located spot lands in the visible area. */
+  locatePadding?: () => { top: number; right: number; bottom: number; left: number };
 };
 
 const positionClasses = {
@@ -883,6 +885,7 @@ function MapControls({
   showFullscreen = false,
   className,
   onLocate,
+  locatePadding,
   onLocateError,
 }: MapControlsProps) {
   const { map } = useMap();
@@ -913,6 +916,7 @@ function MapControls({
           center: [coords.longitude, coords.latitude],
           zoom: 14,
           duration: 1500,
+          ...(locatePadding ? { padding: locatePadding() } : {}),
         });
         onLocate?.(coords);
         setWaitingForLocation(false);
@@ -926,7 +930,7 @@ function MapControls({
       // prompt would leave the button disabled forever.
       { timeout: 10000 },
     );
-  }, [map, onLocate, onLocateError]);
+  }, [map, onLocate, onLocateError, locatePadding]);
 
   const handleFullscreen = useCallback(() => {
     const container = map?.getContainer();

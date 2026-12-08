@@ -414,6 +414,14 @@ export function MapExplorer({ mode, title, lede }: Props) {
       }
     : { top: 80, right: 24, bottom: (routeTo ? 240 : cardHeight) + 24, left: 24 };
   paddingRef.current = mapPadding;
+  // Locating on a phone (2026-12-08): the home sheet covers the bottom of the
+  // map, so the located spot centres in the part still showing above it.
+  const locatePadding = () => {
+    const p = paddingRef.current;
+    if (desktop) return p;
+    const sheet = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--peek-h")) || 0;
+    return { ...p, bottom: Math.max(p.bottom, sheet + 24) };
+  };
 
 
   return (
@@ -470,6 +478,7 @@ export function MapExplorer({ mode, title, lede }: Props) {
           here={dot}
           route={route?.path ?? null}
           padding={mapPadding}
+          locatePadding={locatePadding}
           controlsPosition={mode === "hero" ? "bottom-right" : "top-right"}
           controlsClassName={mode === "hero" ? cn("map-home-controls", (anySelected || routeTo) && "map-home-controls-selected") : "mt-16"}
         />
@@ -493,6 +502,7 @@ export function MapExplorer({ mode, title, lede }: Props) {
             className={mode === "hero" ? cn("map-home-controls", (anySelected || routeTo) && "map-home-controls-selected") : "mt-16"}
             onLocate={({ latitude, longitude }) => setHere({ lat: latitude, lng: longitude })}
             onLocateError={onLocateError}
+            locatePadding={locatePadding}
           />
           {dot && <MapLibreLocationDot fix={dot} />}
           {pins.map((v) => (
