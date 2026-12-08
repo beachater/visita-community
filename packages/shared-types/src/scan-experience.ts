@@ -1,3 +1,5 @@
+import { cleanMarkers, MAX_MARKERS, MAX_MARKER_HEIGHT, markerError, type ScanMarker } from "./scan-markers";
+
 export type Point2 = [number, number]; // X, Z in the oriented scan
 export type Vec3 = [number, number, number];
 
@@ -37,6 +39,8 @@ export interface ScanExperience {
   floors?: ScanFloor[];
   /** Stairs linking two floors. */
   stairs?: ScanStairs[];
+  /** Pins at outlets, the restroom and other spots (scan-markers.ts). */
+  markers?: ScanMarker[];
 }
 
 /** One floor of a scan. The ground floor lives in the experience's top-level fields. */
@@ -528,6 +532,18 @@ export function scanExperienceError(value: ScanExperience): string | null {
   const floorIssue = floorsError(value);
   if (floorIssue) return floorIssue;
   const floors = scanFloors(value);
+  if (value.markers !== undefined) {
+    if (!Array.isArray(value.markers)) return "Markers are invalid.";
+    if (value.markers.length > MAX_MARKERS) return `Keep it to ${MAX_MARKERS} markers or fewer.`;
+    for (const m of value.markers) {
+      const issue = markerError(m);
+      if (issue) return issue;
+      const floor = floors.find((f) => f.id === (m.floorId ?? GROUND_FLOOR));
+      if (!floor) return `“${m.label}” is on a floor that no longer exists.`;
+      const up = m.position[1] - floor.floorY;
+      if (up < -0.05 || up > MAX_MARKER_HEIGHT) return `“${m.label}” must be between the floor and ${MAX_MARKER_HEIGHT} m above it.`;
+    }
+  }
   const eye = eyeHeight(value);
   for (const stop of value.stops) {
     if (!stop.id || !stop.label.trim() || stop.label.length > 80 || !pose(stop.pose)) return "Each stop needs a name and a valid view.";
@@ -543,6 +559,11 @@ export function parseScanExperience(raw: unknown): ScanExperience | null {
   if (!raw || typeof raw !== "object") return null;
   const data = raw as Partial<ScanExperience>;
   if (!vec(data.rotation, 3) || !pose(data.start) || !Array.isArray(data.walkable) || !Array.isArray(data.stops)) return null;
-  const value = data as ScanExperience;
+  // A malformed marker is dropped rather than hiding the whole walkthrough.
+  let value = data as ScanExperience;
+  if (value.markers !== undefined) {
+    const floorIds = (Array.isArray(value.floors) ? [GROUND_FLOOR, ...value.floors.map((f) => f?.id)] : [GROUND_FLOOR]).filter((id): id is string => typeof id === "string");
+    value = { ...value, markers: cleanMarkers(value.markers, floorIds) };
+  }
   return scanExperienceError(value) ? null : value;
 }

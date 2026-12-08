@@ -70,6 +70,8 @@ interface Props {
    * instead of one long column. Reviews load when their tab opens.
    */
   tabs?: { reviews: (active: boolean) => ReactNode; menu: ReactNode | null };
+  /** First in Info: the walkthrough's "In this cafe" marker chips. */
+  infoTop?: ReactNode;
 }
 
 export type DetailsTab = "info" | "reviews" | "menu";
@@ -177,7 +179,7 @@ export function useMinuteClock(): Date {
   return now;
 }
 
-export function CafeDetails({ cafe, definitions, tone, showName = true, onClose, distance, onRequestDistance, actions, onOpenMenu, accuracyReturnPath, fullPageHref, onDirections, saveSlug, tabs }: Props) {
+export function CafeDetails({ cafe, definitions, tone, showName = true, onClose, distance, onRequestDistance, actions, onOpenMenu, accuracyReturnPath, fullPageHref, onDirections, saveSlug, tabs, infoTop }: Props) {
   const [tab, setTab] = useState<DetailsTab>("info");
   const [reviewsSeen, setReviewsSeen] = useState(false);
   useEffect(() => {
@@ -270,6 +272,7 @@ export function CafeDetails({ cafe, definitions, tone, showName = true, onClose,
       {/* Tabbed, Info is one column with thin lines between its parts. */}
       {(!tabs || tab === "info") && (
       <div key="info" className={cn("grid gap-5", tabs && "animate-pane-in", tabs && ["[&>*+*]:border-t [&>*+*]:pt-5", dark ? "[&>*+*]:border-white/15" : "[&>*+*]:border-accent"])}>
+      {infoTop}
       {/* Hours, folded: open or closed first, the week on tap. */}
       <HoursFold hours={cafe.hours} tone={tone} />
 

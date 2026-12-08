@@ -258,6 +258,30 @@
 .walkthrough-floor-switch button.is-on { background: var(--cloud); color: var(--navy); }
 .walkthrough-floor-switch button:focus-visible { outline: 2px solid var(--sky); outline-offset: 2px; }
 @media (min-width: 768px) { .walkthrough-floor-switch { top: .75rem; left: calc(50% + var(--panel-w, 0px) / 2); } }
+/* Markers in the walkthrough (approved 2026-12-08): white icon pins placed
+   each frame by the viewer (transform from the top-left), and a small card. */
+.walk-marker {
+  position: absolute; left: 0; top: 0; z-index: 15;
+  width: 2.5rem; height: 2.5rem; border: 0; border-radius: 999px; cursor: pointer;
+  display: grid; place-items: center; background: rgb(255 255 255 / .94); color: var(--navy);
+  box-shadow: 0 8px 18px -8px rgb(0 0 0 / .7);
+  transition: background-color var(--duration-fast, 260ms) var(--ease-out-soft, ease-out), box-shadow var(--duration-fast, 260ms) var(--ease-out-soft, ease-out);
+}
+.walk-marker.is-on { background: var(--primary); color: var(--primary-foreground); box-shadow: 0 0 0 4px rgb(181 212 244 / .7), 0 8px 18px -8px rgb(0 0 0 / .7); }
+.walk-marker:focus-visible { outline: 2px solid var(--sky); outline-offset: 3px; }
+.walk-marker-card {
+  position: absolute; z-index: 16; display: flex; align-items: center; gap: .75rem;
+  background: #fff; color: var(--navy); box-shadow: 0 18px 40px -18px rgb(0 0 0 / .7);
+  animation: walk-card-in var(--duration-fast, 260ms) var(--ease-out-soft, ease-out) both;
+}
+.walk-marker-card.is-follow { left: 0; top: 0; width: 16rem; padding: .75rem .875rem; border-radius: 1rem; }
+.walk-marker-card.is-docked {
+  left: 1rem; right: 1rem; padding: .875rem 1rem; border-radius: 1.25rem;
+  bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 66px + .75rem);
+}
+.walk-marker-card-icon { width: 2.5rem; height: 2.5rem; flex: none; border-radius: 999px; display: grid; place-items: center; background: var(--accent); color: var(--primary); }
+@keyframes walk-card-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .walk-marker-card { animation: none; } .walk-marker { transition: none; } }
 @keyframes splat-breathe { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
 .splat-loader-breathe { animation: splat-breathe 1.6s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .splat-loader-breathe { animation: none; } }

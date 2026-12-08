@@ -35,6 +35,13 @@ function screen(v: CameraView, c: Vec3): Point2 {
 
 const limit = (v: CameraView) => -(v.near + 0.01);
 
+/** Any point (a marker floating above the floor) on screen, or null when it's behind the camera. */
+export function projectPoint(v: CameraView, p: Vec3): Point2 | null {
+  const c = toCamera(v, p);
+  if (!v.ortho && c[2] > limit(v)) return null;
+  return screen(v, c);
+}
+
 /** A floor point on screen, or null when it's behind the camera. */
 export function projectFloor(v: CameraView, p: Point2): Point2 | null {
   const c = toCamera(v, [p[0], v.floorY, p[1]]);

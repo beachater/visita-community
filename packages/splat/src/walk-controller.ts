@@ -1,4 +1,5 @@
 import type * as PC from "playcanvas";
+import { HOP_SECONDS, hopHeight } from "./hop";
 import { constrainWalk, syncWalkState, walkSceneStep, type Point2, type WalkScene, type WalkState, type WalkWorld } from "@visita/shared-types";
 
 // Walking, not flying: look anywhere, but movement stays on the level plane,
@@ -14,7 +15,12 @@ interface PoseInternals {
 
 const damp = (damping: number, dt: number) => 1 - Math.pow(damping, dt * 1000);
 
-export function createWalkController(pc: typeof PC, limits: WalkScene | WalkWorld | Point2[] = [], onFloor?: (index: number) => void): PC.FlyController {
+export type WalkController = PC.FlyController & {
+  /** Starts a hop (Space, or double-tap on phones). False while one is already in the air. */
+  jump(): boolean;
+};
+
+export function createWalkController(pc: typeof PC, limits: WalkScene | WalkWorld | Point2[] = [], onFloor?: (index: number) => void): WalkController {
   const scene: WalkScene | null = !Array.isArray(limits) && "floors" in limits ? limits : null;
   const world: WalkWorld = Array.isArray(limits) ? { walkable: limits, obstacles: [], bodyRadius: 0 } : "floors" in limits ? limits.floors[0]!.world : limits;
   let state: WalkState = { floor: 0, stairs: null };
@@ -24,8 +30,17 @@ export function createWalkController(pc: typeof PC, limits: WalkScene | WalkWorl
   const forward = new pc.Vec3();
   const right = new pc.Vec3();
   const rotation = new pc.Quat();
+  // A hop lifts the pose handed to the camera, never the walking pose itself.
+  let hopT = -1;
+  const lifted = new pc.Pose();
 
-  class WalkController extends pc.FlyController {
+  class WalkingController extends pc.FlyController {
+    jump(): boolean {
+      if (hopT >= 0) return false;
+      hopT = 0;
+      return true;
+    }
+
     override update(frame: Parameters<FlyUpdate>[0], dt: number): ReturnType<FlyUpdate> {
       const self = this as unknown as PoseInternals;
       const { move, rotate } = frame.read();
@@ -61,9 +76,16 @@ export function createWalkController(pc: typeof PC, limits: WalkScene | WalkWorl
         self._targetPose.position.z = limited[1];
       }
 
-      return self._pose.lerp(self._pose, self._targetPose, damp(this.moveDamping, dt), damp(this.rotateDamping, dt));
+      const pose = self._pose.lerp(self._pose, self._targetPose, damp(this.moveDamping, dt), damp(this.rotateDamping, dt));
+      if (hopT < 0) return pose;
+      hopT += dt;
+      const lift = hopHeight(hopT);
+      if (hopT >= HOP_SECONDS) hopT = -1;
+      lifted.copy(pose);
+      lifted.position.y += lift;
+      return lifted;
     }
   }
 
-  return new WalkController();
+  return new WalkingController();
 }

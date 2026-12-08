@@ -1,4 +1,5 @@
 import { Navigation } from "lucide-react";
+import type { ReactNode } from "react";
 import type { AmenityDefinition } from "@visita/shared-types";
 import { accuracyReturnPath } from "@/lib/venue/amenity-report";
 import type { WalkthroughCafe } from "@/lib/venue/types";
@@ -14,10 +15,12 @@ import { CafeDetails } from "../venue/CafeDetails";
 interface Props {
   cafe: WalkthroughCafe;
   definitions: AmenityDefinition[];
+  /** Above the details: the "In this cafe" marker chips. */
+  inCafe?: ReactNode;
   onDirections: () => void;
 }
 
-export function InfoPanel({ cafe, definitions, onDirections }: Props) {
+export function InfoPanel({ cafe, definitions, onDirections, inCafe }: Props) {
   return (
     <aside
       aria-label={`About ${cafe.name}`}
@@ -32,6 +35,7 @@ export function InfoPanel({ cafe, definitions, onDirections }: Props) {
           distance={null}
           onRequestDistance={null}
           accuracyReturnPath={accuracyReturnPath(cafe.slug, true)}
+          infoTop={inCafe}
           tabs={{
             // Reviews are drawn for light surfaces: give them one inside the dark panel.
             reviews: (active) => (
