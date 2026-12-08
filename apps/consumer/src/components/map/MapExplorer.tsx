@@ -34,7 +34,7 @@ import { FilterPanel, FilterSheet } from "./FilterSheet";
 import { HomeRail } from "./HomeRail";
 import { PinCard } from "./PinCard";
 import { SearchBar } from "./SearchBar";
-import { MenuAvatar } from "./MenuAvatar";
+import { MenuButton } from "./MenuButton";
 import { flushSync } from "react-dom";
 import { prefersReducedMotion, useLatest, usePresence } from "@/lib/motion";
 import { VenuePin } from "./VenuePin";
@@ -267,7 +267,7 @@ export function MapExplorer({ mode, title, lede }: Props) {
   const phoneHead = data && mode === "hero" && !railMode && (
     <>
       {/* Search here honours the chips and filters, so they narrow the results as you type. */}
-      <SearchBar venues={visibleResult.shown} onPick={select} home inline onOpenChange={setSheetSearching} after={<MenuAvatar />} below={
+      <SearchBar venues={visibleResult.shown} onPick={select} home inline onOpenChange={setSheetSearching} after={<MenuButton />} below={
       <div className="mt-2.5 flex gap-2 overflow-x-auto [scrollbar-width:none]" aria-label="Quick cafe filters">
         <button type="button" className={cn(sheetChip, threeDOnly && "bg-foreground text-white")} aria-pressed={threeDOnly} onClick={toggleThreeD}>
           <Box className="size-4" aria-hidden="true" /> 3D only
