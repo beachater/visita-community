@@ -1,4 +1,4 @@
-import type { LayerSpecification, StyleSpecification } from "maplibre-gl";
+import type { FilterSpecification, LayerSpecification, StyleSpecification } from "maplibre-gl";
 import { layers, namedFlavor } from "@protomaps/basemaps";
 
 // The discovery map's basemap: a Protomaps vector extract of Cagayan de Oro
@@ -40,11 +40,21 @@ export const MIST = {
   bridges_major_casing: ROAD_EDGE, bridges_highway_casing: ROAD_EDGE,
 } as const;
 
-export function mapStyle(basemapUrl: string): StyleSpecification {
+export interface MapStyleOptions {
+  /**
+   * Leave the basemap's own cafe icons out (2026-12-08): with "Show other
+   * cafes" on, our tappable OpenStreetMap cafes take their place, so the
+   * same cafe never shows twice.
+   */
+  hideCafePois?: boolean;
+}
+
+export function mapStyle(basemapUrl: string, options: MapStyleOptions = {}): StyleSpecification {
   const flavor = { ...namedFlavor("light"), ...MIST }; // a copy: namedFlavor may return a shared constant
   // Beyond the CDO extract there's no data; painting the background in the
   // land colour stops the tilted view showing a grey slab at the edges.
   flavor.background = flavor.earth;
+  const base = layers("protomaps", flavor, { lang: "en" });
   return {
     version: 8,
     glyphs: `${ASSETS}/fonts/{fontstack}/{range}.pbf`,
@@ -56,7 +66,7 @@ export function mapStyle(basemapUrl: string): StyleSpecification {
         attribution: '<a href="https://protomaps.com">Protomaps</a> © <a href="https://openstreetmap.org/copyright">OpenStreetMap</a>',
       },
     },
-    layers: layers("protomaps", flavor, { lang: "en" }),
+    layers: options.hideCafePois ? base.map(withoutCafes) : base,
   };
 }
 
@@ -94,4 +104,10 @@ export function buildings3dLayer(): LayerSpecification {
 /** The first label layer: 3D buildings go just under it. */
 export function firstLabelLayer(layerIds: { id: string; type: string }[]): string | undefined {
   return layerIds.find((l) => l.type === "symbol")?.id;
+}
+
+function withoutCafes(layer: LayerSpecification): LayerSpecification {
+  if (!("source-layer" in layer) || layer["source-layer"] !== "pois") return layer;
+  const notCafe: FilterSpecification = ["!=", ["get", "kind"], "cafe"];
+  return { ...layer, filter: layer.filter ? (["all", layer.filter, notCafe] as FilterSpecification) : notCafe };
 }

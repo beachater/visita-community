@@ -5,10 +5,13 @@ import { Switch } from "@visita/ui/switch";
 import { supabase } from "@/lib/supabase";
 import { CONTENT_PREVIEW } from "@/lib/content/preview";
 import { ContactSettings } from "./ContactSettings";
+import { OtherCafesSettings } from "./OtherCafesSettings";
 
 // Platform settings: switches that change the visitor site without a deploy.
 // One row in platform_settings; everyone reads it, only admins can change it.
 // The Map section (approved 2026-12-05) puts Google Maps behind a switch.
+// "Show other cafes" works on both maps since 2026-12-08: the source follows
+// the map (Google's cafes on Google Maps, OpenStreetMap cafes otherwise).
 
 type Flag = "google_maps" | "other_cafes" | "in_app_directions" | "buildings_3d";
 
@@ -33,7 +36,7 @@ const SWITCHES: { flag: Flag; title: string; help: string; on: string; off: stri
   {
     flag: "other_cafes",
     title: "Show other cafes",
-    help: "Google's cafe icons (cafes not on Visita yet) open a short Visita card with their rating, hours and photo from Google, and an invitation for the owner. Needs Google Maps on.",
+    help: "Cafes not on Visita yet appear on the map and open a short Visita card with an invitation for the owner. On Google Maps they come from Google (rating, hours, photo). On the regular map they come from OpenStreetMap through Geoapify (name, address, hours when known); manage that list below.",
     on: "Other cafes turned on",
     off: "Other cafes turned off",
   },
@@ -120,7 +123,6 @@ export function Settings() {
           </h2>
           <div className="grid divide-y">
             {SWITCHES.map((s) => {
-              const needsGoogle = s.flag === "other_cafes" && !settings.google_maps;
               return (
                 <div key={s.flag} className="flex items-start justify-between gap-4 py-4 first:pt-0 last:pb-0">
                   <div className="grid gap-1">
@@ -134,7 +136,7 @@ export function Settings() {
                   <Switch
                     id={s.flag}
                     checked={settings[s.flag]}
-                    disabled={saving !== null || (needsGoogle && !settings[s.flag])}
+                    disabled={saving !== null}
                     onCheckedChange={(on) => void setFlag(s.flag, on)}
                     aria-describedby={`${s.flag}-help`}
                     className="mt-1"
@@ -142,6 +144,7 @@ export function Settings() {
                 </div>
               );
             })}
+            <OtherCafesSettings />
           </div>
           <p className="text-xs text-muted-foreground">Last changed {when(settings.updated_at)}</p>
         </section>

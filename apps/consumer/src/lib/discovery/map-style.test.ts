@@ -31,6 +31,20 @@ describe("mapStyle", () => {
   });
 });
 
+describe("mapStyle with other cafes on", () => {
+  const pois = (s: ReturnType<typeof mapStyle>) =>
+    s.layers.filter((l) => "source-layer" in l && l["source-layer"] === "pois") as { filter?: unknown }[];
+
+  it("leaves the basemap's cafe icons out, so OpenStreetMap cafes never show twice", () => {
+    const style = mapStyle(url, { hideCafePois: true });
+    expect(pois(style).length).toBeGreaterThan(0);
+    for (const l of pois(style)) expect(JSON.stringify(l.filter)).toContain('["!=",["get","kind"],"cafe"]');
+  });
+  it("keeps them by default", () => {
+    for (const l of pois(mapStyle(url))) expect(JSON.stringify(l.filter ?? null)).not.toContain('"!="');
+  });
+});
+
 describe("CDO view", () => {
   it("centres on Cagayan de Oro", () => {
     expect(CDO_CENTER[1]).toBeCloseTo(8.48, 1);

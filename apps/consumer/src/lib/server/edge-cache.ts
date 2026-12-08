@@ -8,7 +8,8 @@
 const CAFE_PAGE = /^\/cafe\/[a-z0-9]+(-[a-z0-9]+)*$/;
 // Events and the blog (2026-12-06): the same for everyone, so cached the same way.
 const CONTENT_PAGE = /^\/(events\/[0-9a-f-]{36}|blog\/[a-z0-9]+(-[a-z0-9]+)*)$/;
-const CACHED_EXACT = new Set(["/api/venues.json", "/events", "/blog"]);
+// Other cafes on the regular map (2026-12-08) are the same for everyone too.
+const CACHED_EXACT = new Set(["/api/venues.json", "/api/other-cafes.json", "/events", "/blog"]);
 
 export const PUBLIC_CACHE_CONTROL = "public, max-age=60, s-maxage=300, stale-while-revalidate=86400";
 

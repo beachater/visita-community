@@ -25,7 +25,10 @@ Set these repository **variables**:
 | `SUPABASE_PUBLISHABLE_KEY` | Hosted publishable key. It must match `apps/admin/wrangler.jsonc`. This key is sent to browsers. |
 
 The deployed consumer Worker must already have its `SUPABASE_SECRET_KEY`
-Wrangler secret. The `visita-assets-dev` R2 bucket and the Workers AI binding
+Wrangler secret. The admin Worker reads an optional `GEOAPIFY_API_KEY`
+secret for "Refresh now" under Settings › Map (other cafes on the regular
+map); set it with `npx wrangler secret put GEOAPIFY_API_KEY` from
+`apps/admin`. The `visita-assets-dev` R2 bucket and the Workers AI binding
 in the Wrangler configs must also exist. The workflow deploys code and schema;
 it does not create those resources, upload R2 scan files, import cafe listings,
 or change Supabase Auth settings. Keep secrets out of Git and do not set the

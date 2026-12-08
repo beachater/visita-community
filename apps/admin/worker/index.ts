@@ -1,7 +1,9 @@
 import { checkPhoto, eventPhotoKey, MAX_PHOTO_BYTES, ownerProofKey, type PhotoType } from "@visita/uploads/photo";
 import { bearerToken, eventPhotoId, proofClaimId, reviewPhotoId, SCAN_ROUTES } from "../src/lib/proof-route";
 import { MENU_SCAN_PROMPT, MENU_SCAN_SCHEMA, menuScanVenueId, rowsFromScan } from "../src/lib/menu-scan";
+import { OSM_REFRESH_PATH } from "../src/lib/osm-cafes";
 import { removeReviewPhoto, scanRoute } from "./admin";
+import { refreshOtherCafes } from "./other-cafes";
 
 // The owner and admin app's Worker. It serves the SPA's static files, plus
 // photo uploads that need the server to check who's uploading and what:
@@ -12,8 +14,10 @@ import { removeReviewPhoto, scanRoute } from "./admin";
 //   /api/scans/*                   admins upload scans (see admin.ts)
 //   DELETE /api/reviews/<id>/photo moderators remove a review photo
 //   POST   /api/venues/<id>/menu-scan  an owner sends a menu photo; Workers AI reads it (nothing stored)
+//   POST   /api/other-cafes/refresh   admins refresh other cafes from Geoapify (see other-cafes.ts)
 // Every Supabase call runs as the caller (their access token), so RLS decides
-// what they can read and write. No service key lives here.
+// what they can read and write. No service key lives here; the one secret is
+// GEOAPIFY_API_KEY, used only by the other-cafes refresh (2026-12-08).
 
 interface Env {
   AI: Ai;
@@ -21,6 +25,7 @@ interface Env {
   ASSETS_BUCKET: R2Bucket;
   SUPABASE_URL: string;
   SUPABASE_PUBLISHABLE_KEY: string;
+  GEOAPIFY_API_KEY?: string;
 }
 
 interface Claim {
@@ -206,7 +211,8 @@ export default {
     const reviewId = reviewPhotoId(url.pathname);
     const menuVenueId = menuScanVenueId(url.pathname);
     const scan = (SCAN_ROUTES as readonly string[]).includes(url.pathname);
-    if (!claimId && !eventId && !reviewId && !menuVenueId && !scan) return json(404, { error: "Not found." });
+    const otherCafes = url.pathname === OSM_REFRESH_PATH;
+    if (!claimId && !eventId && !reviewId && !menuVenueId && !scan && !otherCafes) return json(404, { error: "Not found." });
     if (!env.SUPABASE_URL || !env.SUPABASE_PUBLISHABLE_KEY) return json(503, { error: "Not configured." });
     const token = bearerToken(request.headers.get("authorization"));
     if (!token) return json(401, { error: "Sign in to continue." });
@@ -215,6 +221,7 @@ export default {
       if (request.method === "POST") return menuScan(request, env, token, menuVenueId);
       return json(405, { error: "Method not allowed." });
     }
+    if (otherCafes) return refreshOtherCafes(request, env, supabase(env, token), json);
     if (scan) return scanRoute(request, env, supabase(env, token), json, url.pathname);
     if (reviewId) {
       if (request.method === "DELETE") return removeReviewPhoto(env, supabase(env, token), json, reviewId);

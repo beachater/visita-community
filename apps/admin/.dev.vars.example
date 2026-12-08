@@ -1,3 +1,9 @@
 # Copy to .dev.vars for local development (gitignored).
 SUPABASE_URL=http://127.0.0.1:55421
 SUPABASE_PUBLISHABLE_KEY=
+# Geoapify Places key for Settings › Map › "Refresh now" (other cafes on the
+# regular map, from OpenStreetMap). Server-only: never a VITE_ variable.
+# Empty = Refresh now says the key isn't set up; locally, "Load sample
+# cafes (local)" loads invented cafes instead. Production: a Worker secret,
+#   npx wrangler secret put GEOAPIFY_API_KEY   (from apps/admin)
+GEOAPIFY_API_KEY=

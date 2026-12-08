@@ -8,7 +8,10 @@ export interface PlatformSettings {
   inAppDirections: boolean;
   /** The visitor map runs on Google Maps (approved 2026-12-05). */
   googleMaps: boolean;
-  /** Grey pins for cafes on Google that aren't on Visita yet. Only with googleMaps. */
+  /**
+   * Cafes not on Visita yet. The source follows the map (2026-12-08): Google's
+   * own cafe icons on the Google map, OpenStreetMap cafes on the regular map.
+   */
   otherCafes: boolean;
   /** Buildings rise in 3D when zoomed in close, on the standard map (2026-12-08). */
   buildings3d: boolean;
@@ -21,12 +24,12 @@ export function parseSettings(rows: unknown): PlatformSettings {
   const row = Array.isArray(rows) ? rows[0] : null;
   if (!row || typeof row !== "object") return DEFAULT_SETTINGS;
   const r = row as Record<string, unknown>;
-  const googleMaps = r.google_maps === true;
   return {
     inAppDirections: r.in_app_directions === true,
-    googleMaps,
-    // Google's place data may only be shown on a Google map.
-    otherCafes: googleMaps && r.other_cafes === true,
+    googleMaps: r.google_maps === true,
+    // No longer tied to Google (2026-12-08): the map picks the source, and
+    // Google's place data still only ever shows on the Google map.
+    otherCafes: r.other_cafes === true,
     buildings3d: r.buildings_3d === true,
   };
 }

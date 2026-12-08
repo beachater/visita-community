@@ -1190,5 +1190,71 @@ do $$ begin
 end $$;
 select pg_temp.pass('admins remove an owner from a cafe');
 
+-- ---------- other cafes from OpenStreetMap (2026-12-08) ----------
+insert into public.osm_cafes (osm_ref, name, lat, lng, hidden) values
+  ('node/9000000001', 'Smoke Visible Cafe', 8.48, 124.64, false),
+  ('node/9000000002', 'Smoke Hidden Cafe', 8.49, 124.65, true);
+
+set local role anon;
+set local request.jwt.claims = '{"role":"anon"}';
+do $$ begin
+  assert (select count(*) from public.osm_cafes where osm_ref like 'node/900000000%') = 1, 'anon sees hidden cafes';
+  assert (select name from public.osm_cafes where osm_ref = 'node/9000000001') = 'Smoke Visible Cafe';
+end $$;
+select pg_temp.pass('signed-out visitors read other cafes that are not hidden');
+select pg_temp.expect_error($q$insert into public.osm_cafes (osm_ref, name, lat, lng) values ('node/1', 'Anon cafe', 8.4, 124.6)$q$, 'signed-out visitors cannot add other cafes');
+select pg_temp.expect_error($q$select public.admin_refresh_osm_cafes('[]'::jsonb)$q$, 'signed-out visitors cannot refresh other cafes');
+reset role;
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}';
+do $$ begin
+  assert (select count(*) from public.osm_cafes where osm_ref like 'node/900000000%') = 1, 'visitors see hidden cafes';
+  update public.osm_cafes set hidden = true where osm_ref = 'node/9000000001';
+  update public.osm_cafes set hidden = false where osm_ref = 'node/9000000002';
+  delete from public.osm_cafes where osm_ref = 'node/9000000001';
+end $$;
+reset role;
+do $$ begin
+  assert (select hidden from public.osm_cafes where osm_ref = 'node/9000000001') = false, 'a visitor hid a cafe';
+  assert (select hidden from public.osm_cafes where osm_ref = 'node/9000000002') = true, 'a visitor unhid a cafe';
+end $$;
+select pg_temp.pass('visitors cannot hide, unhide or delete other cafes');
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}';
+select pg_temp.expect_error($q$insert into public.osm_cafes (osm_ref, name, lat, lng) values ('node/2', 'Visitor cafe', 8.4, 124.6)$q$, 'visitors cannot add other cafes');
+select pg_temp.expect_error($q$select public.admin_refresh_osm_cafes('[]'::jsonb)$q$, 'visitors cannot refresh other cafes');
+reset role;
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"33333333-3333-3333-3333-333333333333","role":"authenticated"}';
+do $$ begin
+  assert (select count(*) from public.osm_cafes where osm_ref like 'node/900000000%') = 2, 'admins see hidden cafes too';
+  update public.osm_cafes set hidden = true where osm_ref = 'node/9000000001';
+  update public.osm_cafes set hidden = false where osm_ref = 'node/9000000002';
+  assert (select hidden from public.osm_cafes where osm_ref = 'node/9000000001');
+  assert not (select hidden from public.osm_cafes where osm_ref = 'node/9000000002');
+end $$;
+select pg_temp.pass('admins hide and unhide other cafes');
+do $$
+declare r jsonb;
+begin
+  -- 9000000001 is hidden and missing from the list: kept. 9000000002 is missing: removed.
+  r := public.admin_refresh_osm_cafes('[
+    {"osm_ref":"node/9000000003","name":"Smoke New Cafe","lat":8.47,"lng":124.63,"opening_hours":"Mo-Su 08:00-22:00","kind":"coffee_shop"},
+    {"osm_ref":"node/9000000003","name":"Smoke New Cafe","lat":8.47,"lng":124.63}
+  ]'::jsonb);
+  assert (r ->> 'added')::int = 1 and (r ->> 'removed')::int >= 1, r::text;
+  assert exists (select 1 from public.osm_cafes where osm_ref = 'node/9000000001' and hidden), 'a hidden cafe survives a refresh';
+  assert not exists (select 1 from public.osm_cafes where osm_ref = 'node/9000000002'), 'a cafe gone from the list is removed';
+  r := public.admin_refresh_osm_cafes('[{"osm_ref":"node/9000000001","name":"Smoke Renamed","lat":8.48,"lng":124.64}]'::jsonb);
+  assert (r ->> 'updated')::int = 1, r::text;
+  assert (select hidden and name = 'Smoke Renamed' from public.osm_cafes where osm_ref = 'node/9000000001'), 'a refresh keeps the hide';
+end $$;
+select pg_temp.pass('admins refresh the list: new cafes added, missing ones removed, hides kept');
+select pg_temp.expect_error($q$insert into public.osm_cafes (osm_ref, name, lat, lng) values ('osm 1', 'Bad ref', 8.4, 124.6)$q$, 'other cafe refs look like node/<id>');
+select pg_temp.expect_error($q$select public.admin_refresh_osm_cafes('{}'::jsonb)$q$, 'a refresh needs a list');
+reset role;
+
 rollback;
 \echo ALL RLS SMOKE TESTS PASSED

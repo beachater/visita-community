@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { cacheKeyFor, isEdgeCacheable, PUBLIC_CACHE_CONTROL } from "./edge-cache";
 
 describe("isEdgeCacheable", () => {
-  it.each(["/cafe/sonnys", "/cafe/gaston-park", "/api/venues.json"])("caches %s, the same for every visitor", (p) =>
+  it.each(["/cafe/sonnys", "/cafe/gaston-park", "/api/venues.json", "/api/other-cafes.json"])("caches %s, the same for every visitor", (p) =>
     expect(isEdgeCacheable("GET", p)).toBe(true));
   it.each([
     ["GET", "/cafe/sonnys/verify"],

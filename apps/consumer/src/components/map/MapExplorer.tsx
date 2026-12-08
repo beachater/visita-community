@@ -11,6 +11,7 @@ import { track } from "@/lib/analytics/track";
 import { sortVenues, withDistance } from "@/lib/discovery/sort";
 import { currentPosition, formatDistance, haversineMeters, type Coords } from "@/lib/venue/distance";
 import { defaultMode, fetchRoute, googleMapConfig, type OtherCafe, type RouteResult, type TravelMode } from "@/lib/discovery/google";
+import { fetchOsmCafes, type OsmCafe } from "@/lib/discovery/other-cafes";
 import { DEFAULT_SETTINGS, loadPlatformSettings, type PlatformSettings } from "@/lib/settings/platform";
 import { googleMapsUrl } from "@/lib/venue/directions";
 import { $demanded, $saved } from "@/lib/visitor/stores";
@@ -26,7 +27,8 @@ import { WalkthroughScreen } from "../walkthrough/WalkthroughScreen";
 import { SignInToStepInside, isSignedIn } from "../walkthrough/SignInToStepInside";
 import { DetailsPanel } from "./DetailsPanel";
 import { GoogleMapView, type GoogleMapHandle } from "./GoogleMapView";
-import { OtherCafeCard } from "./OtherCafeCard";
+import { OtherCafeCard, type DirectionsTo } from "./OtherCafeCard";
+import { OsmCafesLayer, otherCafeAt } from "./OsmCafesLayer";
 import { RouteCard } from "./RouteCard";
 import { Dock } from "./Dock";
 import { Box, SlidersHorizontal } from "lucide-react";
@@ -114,6 +116,20 @@ export function MapExplorer({ mode, title, lede }: Props) {
   const liveFix = useLocationWatch(Boolean(here) && !walkthrough);
   const dot: LocationFix | null = liveFix ?? (here ? { ...here, accuracy: null, heading: null } : null);
   const onLocateError = useCallback((error: GeolocationPositionError | null) => toast(locateErrorMessage(error?.code ?? null)), []);
+  // Other cafes on the regular map (approved 2026-12-08): the source follows
+  // the map. Google's own cafe icons on the Google map; OpenStreetMap cafes
+  // (stored list, /api/other-cafes.json) on this one. Never both.
+  const showOsmCafes = Boolean(settings?.otherCafes) && !useGoogle;
+  const [osmCafes, setOsmCafes] = useState<OsmCafe[]>([]);
+  useEffect(() => {
+    if (!showOsmCafes) return setOsmCafes([]);
+    const ctrl = new AbortController();
+    // A failed list just means no other cafes; Visita's pins are what matter.
+    fetchOsmCafes(ctrl.signal).then(setOsmCafes, (e: unknown) => {
+      if ((e as DOMException)?.name !== "AbortError") console.warn("[other-cafes]", e);
+    });
+    return () => ctrl.abort();
+  }, [showOsmCafes]);
 
   // Directions drawn on the Google map, when "Directions on the map" is on.
   const [routeTo, setRouteTo] = useState<{ target: DirectionsTarget; from: Coords; to: Coords } | null>(null);
@@ -132,7 +148,8 @@ export function MapExplorer({ mode, title, lede }: Props) {
   }, []);
 
   // PMTiles needs an absolute URL; the basemap is served from our own domain.
-  const style = useMemo(() => mapStyle(new URL(splatSrc(BASEMAP_KEY), location.href).href), []);
+  // With other cafes on, the basemap's own cafe icons step aside for ours.
+  const style = useMemo(() => mapStyle(new URL(splatSrc(BASEMAP_KEY), location.href).href, { hideCafePois: showOsmCafes }), [showOsmCafes]);
   const venues = data?.venues ?? [];
   // Filters come from amenity definitions marked filterable (plus price and 24/7).
   const options = useMemo(() => filterOptions(data?.definitions ?? []), [data]);
@@ -209,7 +226,9 @@ export function MapExplorer({ mode, title, lede }: Props) {
     setSelected(null);
     setRouteTo(null);
     googleRef.current?.panTo(o);
+    mapRef.current?.easeTo({ center: [o.lng, o.lat], padding: paddingRef.current, duration: 750, easing: easeOutSoft });
   }, []);
+  const selectOsm = useCallback((c: OsmCafe) => selectOther({ id: c.id, lat: c.lat, lng: c.lng, osm: c }), [selectOther]);
   const closeAll = useCallback(() => {
     setSelected(null);
     setSelectedOther(null);
@@ -317,10 +336,13 @@ export function MapExplorer({ mode, title, lede }: Props) {
   );
 
   // Tapping empty map closes the card. Pins are DOM markers above the canvas,
-  // so tapping one doesn't reach this handler.
+  // so tapping one doesn't reach this handler; other cafes are on the canvas,
+  // so a tap on one opens its card instead (OsmCafesLayer).
   const attachMap = useCallback((map: MapRef | null) => {
     mapRef.current = map;
-    map?.on("click", closeAll);
+    map?.on("click", (e) => {
+      if (!otherCafeAt(map, e.point)) closeAll();
+    });
     // A reloaded style drops added layers: put 3D buildings back if they're on.
     map?.on("style.load", () => apply3d.current());
     if (map) apply3d.current();
@@ -412,8 +434,8 @@ export function MapExplorer({ mode, title, lede }: Props) {
   );
 
   const otherDistance = selectedOther && here ? formatDistance(haversineMeters(here, selectedOther)) : null;
-  const directionsToOther = (d: { name: string; address: string | null; lat: number | null; lng: number | null; id: string }) =>
-    void openDirections({ name: d.name, address: d.address, city: "Cagayan de Oro", lat: d.lat, lng: d.lng, googlePlaceId: d.id });
+  const directionsToOther = (d: DirectionsTo) =>
+    void openDirections({ name: d.name, address: d.address, city: "Cagayan de Oro", lat: d.lat, lng: d.lng, googlePlaceId: d.googlePlaceId });
   const otherPanel = selectedOther && desktop && (
     <aside
       aria-label="Cafe not on Visita yet"
@@ -458,7 +480,7 @@ export function MapExplorer({ mode, title, lede }: Props) {
         <HomeRail
           search={(wide) => <SearchBar venues={venues} onPick={select} rail wide={wide} />}
           details={sidePanel}
-          showOtherCafes={useGoogle && Boolean(settings?.otherCafes)}
+          showOtherCafes={(useGoogle && Boolean(settings?.otherCafes)) || osmCafes.length > 0}
           onBack={closeAll}
           matches={matches}
           total={venues.length}
@@ -526,6 +548,7 @@ export function MapExplorer({ mode, title, lede }: Props) {
             locatePadding={locatePadding}
           />
           {dot && <MapLibreLocationDot fix={dot} />}
+          {showOsmCafes && <OsmCafesLayer cafes={osmCafes} selectedId={selectedOther?.osm ? selectedOther.id : null} onSelect={selectOsm} />}
           {pins.map((v) => (
             <MapMarker key={v.slug} longitude={v.lng} latitude={v.lat} anchor="bottom">
               <MarkerContent>
