@@ -1125,5 +1125,70 @@ end $$;
 select pg_temp.expect_error($q$update public.venue_events set kind = 'party'$q$, 'event kinds are music, promo, contest or community');
 select pg_temp.pass('events get a kind, community by default');
 
+-- ---------- owner invites (2026-12-08) ----------
+insert into auth.users (id, email, aud, role, email_confirmed_at) values
+  ('eeeeeeee-0000-0000-0000-000000000001', 'Multi.Owner@Example.com', 'authenticated', 'authenticated', now()),
+  ('eeeeeeee-0000-0000-0000-000000000002', 'unverified@example.com', 'authenticated', 'authenticated', null);
+insert into public.venues (id, slug, name, is_published) values
+  ('aaaaaaaa-0000-0000-0000-0000000000e1', 'invite-cafe-one', 'Invite One', true),
+  ('aaaaaaaa-0000-0000-0000-0000000000e2', 'invite-cafe-two', 'Invite Two', false);
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"33333333-3333-3333-3333-333333333333","role":"authenticated"}';
+insert into public.venue_owner_invites (venue_id, email, contact_phone) values
+  ('aaaaaaaa-0000-0000-0000-0000000000e1', 'multi.owner@example.com', '09171234567'),
+  ('aaaaaaaa-0000-0000-0000-0000000000e2', 'multi.owner@example.com', null),
+  ('aaaaaaaa-0000-0000-0000-0000000000e1', 'unverified@example.com', null);
+select pg_temp.pass('admins invite owners by email, with or without a phone');
+select pg_temp.expect_error($q$insert into public.venue_owner_invites (venue_id, email) values ('aaaaaaaa-0000-0000-0000-0000000000e1', 'Not Lower@Example.com')$q$, 'invite emails are stored lowercase and well-formed');
+reset role;
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}';
+do $$ begin
+  assert (select count(*) from public.venue_owner_invites) = 0, 'visitors see no invites';
+  assert public.claim_owner_invites() = 0, 'someone with no invite gets nothing';
+end $$;
+select pg_temp.expect_error($q$insert into public.venue_owner_invites (venue_id, email) values ('aaaaaaaa-0000-0000-0000-0000000000e1', 'me@example.com')$q$, 'visitors cannot invite owners');
+select pg_temp.expect_error($q$select public.admin_remove_venue_owner(gen_random_uuid())$q$, 'visitors cannot remove owners');
+reset role;
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"eeeeeeee-0000-0000-0000-000000000002","role":"authenticated"}';
+do $$ begin assert public.claim_owner_invites() = 0, 'an unverified email claims nothing'; end $$;
+select pg_temp.pass('an unverified email does not pick up an invite');
+reset role;
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"eeeeeeee-0000-0000-0000-000000000001","role":"authenticated"}';
+do $$ begin
+  assert public.claim_owner_invites() = 2, 'both cafes are added';
+  assert public.is_venue_owner('aaaaaaaa-0000-0000-0000-0000000000e1') and public.is_venue_owner('aaaaaaaa-0000-0000-0000-0000000000e2');
+  assert public.claim_owner_invites() = 0, 'claiming again adds nothing';
+  assert (select contact_phone from public.venue_owners where venue_id = 'aaaaaaaa-0000-0000-0000-0000000000e1' and profile_id = 'eeeeeeee-0000-0000-0000-000000000001') = '09171234567';
+end $$;
+select pg_temp.pass('signing in with an invited email (any case) makes you owner of every invited cafe, once');
+reset role;
+
+do $$ begin
+  assert (select count(*) from public.venue_owner_invites where email = 'multi.owner@example.com' and claimed_by = 'eeeeeeee-0000-0000-0000-000000000001') = 2;
+end $$;
+select pg_temp.pass('used invites record who claimed them');
+select pg_temp.expect_error($q$insert into public.venue_owners (venue_id, profile_id, role_title, contact_phone) values ('aaaaaaaa-0000-0000-0000-0000000000e1', '11111111-1111-1111-1111-111111111111', 'Owner', null)$q$, 'a claim without a phone is still refused');
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"33333333-3333-3333-3333-333333333333","role":"authenticated"}';
+do $$
+declare oid uuid;
+begin
+  select id into oid from public.venue_owners where venue_id = 'aaaaaaaa-0000-0000-0000-0000000000e2' and profile_id = 'eeeeeeee-0000-0000-0000-000000000001';
+  perform public.admin_remove_venue_owner(oid);
+end $$;
+reset role;
+do $$ begin
+  assert not exists (select 1 from public.venue_owners where venue_id = 'aaaaaaaa-0000-0000-0000-0000000000e2' and profile_id = 'eeeeeeee-0000-0000-0000-000000000001');
+end $$;
+select pg_temp.pass('admins remove an owner from a cafe');
+
 rollback;
 \echo ALL RLS SMOKE TESTS PASSED

@@ -148,7 +148,7 @@ export function ApprovalsPage() {
         profileId: r.profile_id,
         claimant: r.profiles?.display_name ?? "Visita member",
         roleTitle: r.role_title,
-        phone: r.contact_phone,
+        phone: r.contact_phone ?? "",
         venueName: r.venues?.name ?? null,
         venueAddress: r.venues?.address ?? null,
         proposed: r.proposed_venue as QueueItem["proposed"],

@@ -12,6 +12,8 @@ import { NativeSelect } from "@/components/NativeSelect";
 import { CONSUMER_URL, supabase } from "@/lib/supabase";
 import { describeEntry, toEntry } from "../venue/amenity-form";
 import { slugify, toVenueRow, type VenueFormState } from "./venue-form";
+import { VenueOwners } from "./VenueOwners";
+import { isEmail, normalizeEmail } from "./owner-invites";
 
 // PRD 4.5: create and edit any venue. Admins edit amenities directly (the
 // owners' request queue is for owners); menu and hours use the same editor
@@ -126,6 +128,8 @@ export function VenueForm() {
   const [slugTouched, setSlugTouched] = useState(!isNew);
   const [error, setError] = useState<{ field: string; message: string } | null>(null);
   const [saving, setSaving] = useState(false);
+  // New venues: the owner's Google email, invited once the venue exists.
+  const [ownerEmail, setOwnerEmail] = useState("");
 
   const load = useCallback(async () => {
     if (!venueId) return;
@@ -160,6 +164,8 @@ export function VenueForm() {
   const save = async () => {
     const result = toVenueRow(form);
     if (!result.ok) return setError({ field: result.field, message: result.error });
+    const owner = normalizeEmail(ownerEmail);
+    if (isNew && owner && !isEmail(owner)) return setError({ field: "ownerEmail", message: "That owner email doesn't look right. Leave it empty to add owners later." });
     setError(null);
     setSaving(true);
     const res = isNew
@@ -170,7 +176,11 @@ export function VenueForm() {
       setError({ field: res.error.code === "23505" ? "slug" : "", message: res.error.code === "23505" ? "That slug or Google Place ID is already used by another venue." : res.error.message });
       return;
     }
-    toast.success(isNew ? "Venue created" : "Saved");
+    if (isNew && owner) {
+      const invited = await supabase.from("venue_owner_invites").insert({ venue_id: res.data.id, email: owner });
+      if (invited.error) toast.error("Venue created, but the owner invite didn't save. Add it under Owners.");
+    }
+    toast.success(isNew ? (owner ? `Venue created; ${owner} is invited as owner` : "Venue created") : "Saved");
     if (isNew) navigate(`/admin/venues/${res.data.id}`, { replace: true });
     else void load();
   };
@@ -213,6 +223,7 @@ export function VenueForm() {
         )}</div>
       </header>
       <div className={venue ? "grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(0,1.15fr)_minmax(22rem,1fr)]" : "grid max-w-3xl gap-6"}>
+      <div className="grid min-w-0 gap-6">
       <section aria-label="Details" className="grid gap-4 rounded-card border bg-card shadow-card p-5">
         <div className="grid gap-4 sm:grid-cols-2">
           {field("name", "Name")}
@@ -234,6 +245,13 @@ export function VenueForm() {
           {field("lng", "Longitude", { inputMode: "decimal", placeholder: "124.6465" })}
           {field("googlePlaceId", "Google Place ID (optional)")}
           {field("searchTerms", "Extra search terms (comma-separated)", { placeholder: "sonnys, sonny's diner" })}
+          {isNew && (
+            <div className="grid gap-1.5 sm:col-span-2">
+              <Label htmlFor="f-ownerEmail">Owner's Google email (optional)</Label>
+              <Input id="f-ownerEmail" type="email" inputMode="email" autoComplete="off" value={ownerEmail} aria-invalid={error?.field === "ownerEmail"} onChange={(e) => setOwnerEmail(e.target.value)} placeholder="owner@gmail.com" />
+              <p className="text-xs text-muted-foreground">When they sign in to the owner portal with this email, the cafe is theirs. You can add more owners after creating it.</p>
+            </div>
+          )}
         </div>
         <div className="flex flex-wrap gap-6">
           <label className="flex items-center gap-2 text-sm">
@@ -259,6 +277,8 @@ export function VenueForm() {
           )}
         </div>
       </section>
+      {venue && <VenueOwners venueId={venue.id} venueName={form.name || "this cafe"} />}
+      </div>
 
       {venue && <AmenityEditor venue={venue} onSaved={() => void load()} />}
       </div>

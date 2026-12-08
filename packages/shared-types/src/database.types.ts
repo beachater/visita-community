@@ -1074,9 +1074,53 @@ export type Database = {
           },
         ]
       }
+      venue_owner_invites: {
+        Row: {
+          claimed_at: string | null
+          claimed_by: string | null
+          contact_phone: string | null
+          created_at: string
+          email: string
+          id: string
+          invited_by: string | null
+          role_title: string
+          venue_id: string
+        }
+        Insert: {
+          claimed_at?: string | null
+          claimed_by?: string | null
+          contact_phone?: string | null
+          created_at?: string
+          email: string
+          id?: string
+          invited_by?: string | null
+          role_title?: string
+          venue_id: string
+        }
+        Update: {
+          claimed_at?: string | null
+          claimed_by?: string | null
+          contact_phone?: string | null
+          created_at?: string
+          email?: string
+          id?: string
+          invited_by?: string | null
+          role_title?: string
+          venue_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "venue_owner_invites_venue_id_fkey"
+            columns: ["venue_id"]
+            isOneToOne: false
+            referencedRelation: "venues"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       venue_owners: {
         Row: {
-          contact_phone: string
+          contact_phone: string | null
           created_at: string
           id: string
           profile_id: string
@@ -1090,7 +1134,7 @@ export type Database = {
           venue_id: string | null
         }
         Insert: {
-          contact_phone: string
+          contact_phone: string | null
           created_at?: string
           id?: string
           profile_id?: string
@@ -1104,7 +1148,7 @@ export type Database = {
           venue_id?: string | null
         }
         Update: {
-          contact_phone?: string
+          contact_phone?: string | null
           created_at?: string
           id?: string
           profile_id?: string
@@ -1378,6 +1422,14 @@ export type Database = {
       admin_points_week: {
         Args: never
         Returns: { points: number; visitors: number }[]
+      }
+      admin_remove_venue_owner: {
+        Args: { p_owner_id: string }
+        Returns: undefined
+      }
+      claim_owner_invites: {
+        Args: never
+        Returns: number
       }
       admin_vouchers: {
         Args: never
