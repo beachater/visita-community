@@ -77,9 +77,17 @@
   .map-home-selected .maplibregl-ctrl-bottom-right {
     bottom: calc(1rem + var(--map-card-h, 0px) + var(--consent-h, 0px));
   }
+  /* Menu from the phone sheet (2026-12-08): one sheet at a time. The search
+     sheet slides down first, then the menu comes up; on close the menu goes
+     first and the search sheet returns (data-menu is set by MenuButton). */
+  .map-home-peek { transition: translate 400ms var(--ease-sheet); }
+  :root[data-menu] .map-home-peek { translate: 0 110%; transition: translate 260ms var(--ease-in-soft); }
+  :root[data-menu] .site-menu[open]:not(.closing) { animation-delay: 220ms; }
+  :root[data-menu] .site-menu[open]:not(.closing)::backdrop { animation-delay: 0ms; }
 }
 @media (prefers-reduced-motion: reduce) {
   .site-menu[open], .site-menu[open]::backdrop, .site-menu.closing, .site-menu.closing::backdrop { animation: none; }
+  .map-home-peek, :root[data-menu] .map-home-peek { transition: none; }
 }
 
 /* Map-first home: one control cluster at the top left, map tools at the bottom right. */
