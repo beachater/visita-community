@@ -39,7 +39,7 @@ import { SearchBar } from "./SearchBar";
 import { MenuButton } from "./MenuButton";
 import { flushSync } from "react-dom";
 import { prefersReducedMotion, useLatest, usePresence } from "@/lib/motion";
-import { VenuePin } from "./VenuePin";
+import { PinNames, VenuePin } from "./VenuePin";
 import { MapLibreLocationDot } from "./LocationDot";
 import { useLocationWatch } from "./useLocationWatch";
 import { locateErrorMessage, type LocationFix } from "@/lib/discovery/location-dot";
@@ -565,6 +565,7 @@ export function MapExplorer({ mode, title, lede }: Props) {
             locatePadding={locatePadding}
           />
           {dot && <MapLibreLocationDot fix={dot} />}
+          <PinNames />
           {showOsmCafes && <OsmCafesLayer cafes={osmCafes} selectedId={selectedOther?.osm ? selectedOther.id : null} onSelect={selectOsm} />}
           {pins.map((v) => (
             <MapMarker key={v.slug} longitude={v.lng} latitude={v.lat} anchor="bottom">

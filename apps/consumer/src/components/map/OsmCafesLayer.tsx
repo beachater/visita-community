@@ -2,10 +2,11 @@ import { useEffect, useMemo } from "react";
 import type { GeoJSONSource, Map as MapLibreMap, PointLike } from "maplibre-gl";
 import { useMap } from "@visita/ui/map";
 import { GEOAPIFY_URL, type OsmCafe } from "@/lib/discovery/other-cafes";
+import { MARK_NAVY, MARK_PATHS } from "@/lib/discovery/visita-mark";
 
 // Other cafes on the regular map (approved 2026-12-08): OpenStreetMap cafes
-// that aren't on Visita yet, as small grey coffee icons like the Google map's
-// other cafes. Drawn on the map canvas, so they always sit under Visita's pins
+// that aren't on Visita yet, as the navy Visita V (2026-12-08: anything
+// without a 3D scan shares it). Drawn on the map canvas, so they always sit under Visita's pins
 // (HTML markers above it). Names appear from zoom 15. Tapping one opens the
 // "Not on Visita yet" card; the hit area is padded for fingers.
 
@@ -13,42 +14,39 @@ const SOURCE = "osm-cafes";
 const ICONS = "osm-cafes-icons";
 const LABELS = "osm-cafes-labels";
 const SELECTED = "osm-cafes-selected";
-const ICON = "osm-cafe-icon";
-/** Matches the HomeRail legend's coffee icon. */
-const GREY = "#6B7C8C";
+const ICON = "osm-cafe-v";
 /** Half the finger-sized (44 px) hit target around a tap. */
 const HIT = 22;
+/** The pin's width on screen at full size (the navy V of an unscanned Visita pin). */
+const PIN_W = 24;
 
-// Lucide's "coffee" glyph (24-unit grid), as in the legend.
-const CUP = ["M10 2v2", "M14 2v2", "M6 2v2", "M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"];
-
-/** An 18 px grey disc with a white cup and a white ring, drawn once at 2× for sharp screens. */
+/**
+ * The navy Visita V with a white outline, drawn once at 2× for sharp screens
+ * (2026-12-08: every cafe without a 3D scan shares this pin).
+ */
 function iconImage(): ImageData | null {
   const ratio = 2;
-  const size = 20 * ratio;
+  const pad = 2 * ratio;
+  const w = PIN_W * ratio;
+  const h = Math.round((w * 142) / 136);
   const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = size;
+  canvas.width = w + pad * 2;
+  canvas.height = h + pad * 2;
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
-  ctx.beginPath();
-  ctx.arc(size / 2, size / 2, size / 2 - ratio, 0, Math.PI * 2);
-  ctx.fillStyle = GREY;
-  ctx.fill();
-  ctx.lineWidth = 1.5 * ratio;
-  ctx.strokeStyle = "#ffffff";
-  ctx.stroke();
-  // The cup at 11 px inside the 20 px disc.
-  const scale = (11 * ratio) / 24;
-  ctx.save();
-  ctx.translate((size - 24 * scale) / 2, (size - 24 * scale) / 2);
+  const scale = w / 136;
+  ctx.translate(pad, pad);
   ctx.scale(scale, scale);
-  ctx.strokeStyle = "#ffffff";
-  ctx.lineWidth = 2.25;
-  ctx.lineCap = "round";
+  // The brand file's space: viewBox 752 468, each path flipped (y' = 1080 - y).
+  ctx.transform(1, 0, 0, -1, -752, 1080 - 468);
+  const paths = MARK_PATHS.map((p) => new Path2D(p.d));
   ctx.lineJoin = "round";
-  for (const d of CUP) ctx.stroke(new Path2D(d));
-  ctx.restore();
-  return ctx.getImageData(0, 0, size, size);
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = (3 * ratio) / scale;
+  for (const p of paths) ctx.stroke(p);
+  ctx.fillStyle = MARK_NAVY;
+  for (const p of paths) ctx.fill(p, "evenodd");
+  return ctx.getImageData(0, 0, canvas.width, canvas.height);
 }
 
 /** The OSM cafe under a tap, if any (nearest first). */
@@ -105,7 +103,8 @@ export function OsmCafesLayer({ cafes, selectedId, onSelect }: Props) {
       type: "circle",
       source: SOURCE,
       filter: ["==", ["get", "id"], ""],
-      paint: { "circle-radius": 15, "circle-color": "#46627F", "circle-opacity": 0.25 },
+      // A soft amber glow under the tip, like a selected Visita pin.
+      paint: { "circle-radius": 9, "circle-color": "#F2A23A", "circle-opacity": 0.45, "circle-blur": 0.4 },
     });
     map.addLayer({
       id: ICONS,
@@ -114,7 +113,8 @@ export function OsmCafesLayer({ cafes, selectedId, onSelect }: Props) {
       minzoom: 12,
       layout: {
         "icon-image": ICON,
-        "icon-size": ["interpolate", ["linear"], ["zoom"], 12, 0.7, 15, 1],
+        "icon-anchor": "bottom",
+        "icon-size": ["interpolate", ["linear"], ["zoom"], 12, 0.6, 15, 1],
         "icon-allow-overlap": true,
         "icon-ignore-placement": true,
       },
@@ -129,7 +129,7 @@ export function OsmCafesLayer({ cafes, selectedId, onSelect }: Props) {
         "text-font": ["Noto Sans Medium"],
         "text-size": 11,
         "text-anchor": "top",
-        "text-offset": [0, 0.9],
+        "text-offset": [0, 0.3],
         "text-max-width": 8,
         "text-optional": true,
       },

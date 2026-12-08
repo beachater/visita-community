@@ -1,8 +1,14 @@
+import { useEffect } from "react";
+import { useMap } from "@visita/ui/map";
 import { cn } from "@visita/ui/utils";
+import { MARK_NAVY, MARK_PATHS, MARK_TRANSFORM, MARK_VIEWBOX } from "@/lib/discovery/visita-mark";
 
-// Map pin, PRD 4.1: scanned cafes are amber (the one meaning of amber:
-// scanned and verified), unscanned stay white. A real button, so pins work
-// with a keyboard and a screen reader.
+// Map pin (option A, approved 2026-12-08): the Visita V is the pin, its point
+// on the spot. Full colour = step inside in 3D; navy = no 3D scan yet (the
+// same navy V as the OpenStreetMap cafes, since unscanned counts as "not on
+// Visita yet"). A thin white outline keeps it readable on any street. 3D
+// cafes show their name beside the pin from zoom 14 (PinNames). A real button,
+// so pins work with a keyboard and a screen reader.
 
 interface Props {
   name: string;
@@ -11,9 +17,20 @@ interface Props {
   onSelect: () => void;
 }
 
-const pinShape = "M14 35s11-11.2 11-20.5C25 7.6 20.1 3 14 3S3 7.6 3 14.5C3 23.8 14 35 14 35z";
+const OUTLINE = "drop-shadow(1.5px 0 0 #fff) drop-shadow(-1.5px 0 0 #fff) drop-shadow(0 1.5px 0 #fff) drop-shadow(0 -1.5px 0 #fff)";
+
+export function VisitaMark({ navy, className, style }: { navy: boolean; className?: string; style?: React.CSSProperties }) {
+  return (
+    <svg viewBox={MARK_VIEWBOX} aria-hidden="true" className={className} style={style}>
+      {MARK_PATHS.map((p, i) => (
+        <path key={i} transform={MARK_TRANSFORM} d={p.d} fill={navy ? MARK_NAVY : p.fill} fillRule="evenodd" />
+      ))}
+    </svg>
+  );
+}
 
 export function VenuePin({ name, scanned, selected, onSelect }: Props) {
+  const w = scanned ? 32 : 24;
   return (
     <button
       type="button"
@@ -21,32 +38,47 @@ export function VenuePin({ name, scanned, selected, onSelect }: Props) {
         e.stopPropagation();
         onSelect();
       }}
-      aria-label={`${name}${scanned ? ", scanned" : ", not scanned yet"}`}
+      aria-label={`${name}${scanned ? ", step inside in 3D" : ", no 3D scan yet"}`}
       aria-pressed={selected}
       className={cn(
-        "visita-venue-pin grid size-11 place-items-end justify-center rounded-full transition-transform duration-400 ease-spring focus-visible:outline-2 focus-visible:outline-ring",
+        "visita-venue-pin relative grid size-11 place-items-end justify-center rounded-full transition-transform duration-400 ease-spring focus-visible:outline-2 focus-visible:outline-ring",
         selected && "z-10 scale-125",
       )}
     >
-      <svg
-        width="28"
-        height="36"
-        viewBox="0 0 28 36"
-        aria-hidden="true"
+      {/* A soft glow under the tip while the cafe's card is open. */}
+      {selected && <span aria-hidden="true" className="absolute bottom-[-3px] left-1/2 h-2 w-4 -translate-x-1/2 rounded-[50%] bg-verified/50" />}
+      <VisitaMark
+        navy={!scanned}
         // Pins grow in from their tip as they appear (filters, first load); motion audit 2026-12-06.
-        className="origin-bottom animate-in overflow-visible fade-in-0 zoom-in-75 duration-260 ease-out-soft"
-        style={{ filter: selected ? "drop-shadow(0 5px 8px rgba(4, 44, 83, 0.6))" : "drop-shadow(0 3px 4px rgba(4, 44, 83, 0.45))" }}
-      >
-        {selected && <path d={pinShape} fill="none" stroke="var(--brand-cloud)" strokeWidth="7" strokeLinejoin="round" />}
-        <path
-          d={pinShape}
-          fill={scanned ? "var(--verified)" : "#ffffff"}
-          stroke="var(--brand-navy)"
-          strokeWidth="2"
-          strokeLinejoin="round"
-        />
-        <circle cx="14" cy="14.5" r="4" fill="var(--brand-navy)" />
-      </svg>
+        className="relative origin-bottom animate-in overflow-visible fade-in-0 zoom-in-75 duration-260 ease-out-soft"
+        style={{
+          width: w,
+          height: Math.round((w * 142) / 136),
+          filter: `${OUTLINE} ${selected ? "drop-shadow(0 5px 7px rgba(4, 44, 83, 0.55))" : "drop-shadow(0 3px 4px rgba(4, 44, 83, 0.4))"}`,
+        }}
+      />
+      {scanned && (
+        <span aria-hidden="true" className="visita-pin-name pointer-events-none absolute bottom-3 left-[calc(50%+18px)] whitespace-nowrap text-[0.78rem] font-bold text-foreground">
+          {name}
+        </span>
+      )}
     </button>
   );
+}
+
+/** Shows 3D cafes' names beside their pins from zoom 14 (on the map's container, read by global.css). */
+export function PinNames() {
+  const { map, isLoaded } = useMap();
+  useEffect(() => {
+    if (!map || !isLoaded) return;
+    const el = map.getContainer();
+    const update = () => el.toggleAttribute("data-pin-names", map.getZoom() >= 14);
+    update();
+    map.on("zoomend", update);
+    return () => {
+      map.off("zoomend", update);
+      el.removeAttribute("data-pin-names");
+    };
+  }, [map, isLoaded]);
+  return null;
 }
