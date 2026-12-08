@@ -1,4 +1,5 @@
 import type { Coords } from "../venue/distance";
+import type { OsmCafe } from "./other-cafes";
 
 // Browser side of the Google map (approved 2026-12-05): the key and Map ID
 // built into the page, and the Worker routes for other cafes' details and routes.
@@ -10,8 +11,12 @@ export function googleMapConfig(): { apiKey: string; mapId: string } | null {
   return apiKey && mapId ? { apiKey, mapId } : null;
 }
 
-/** A cafe on Google that isn't on Visita: its place id and where it was tapped. */
-export type OtherCafe = { id: string; lat: number; lng: number };
+/**
+ * A cafe that isn't on Visita: on the Google map, its place id and where it
+ * was tapped; on the regular map (2026-12-08), an OpenStreetMap cafe whose
+ * details came with the list (`osm`), so nothing is fetched on tap.
+ */
+export type OtherCafe = { id: string; lat: number; lng: number; osm?: OsmCafe };
 
 export type OtherCafeDetails = {
   id: string;

@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { VisitaMark } from "./VenuePin";
 import { Box, ChevronLeft, Coffee, PanelLeftClose, PanelLeftOpen, SlidersHorizontal } from "lucide-react";
 import { cn } from "@visita/ui/utils";
 import type { MapVenue } from "@/lib/discovery/venues";
@@ -138,9 +139,8 @@ export function HomeRail(props: Props) {
         </div>
         {/* The map's pin key lives with the list it describes. */}
         <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-          <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-verified" aria-hidden="true" />Amber pin: step inside in 3D</span>
-          <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-foreground" aria-hidden="true" />Navy pin: details only</span>
-          {props.showOtherCafes && <span className="inline-flex items-center gap-1.5"><Coffee className="size-3 text-[#6B7C8C]" aria-hidden="true" />Cafe icons: not on Visita yet, tap for details</span>}
+          <span className="inline-flex items-center gap-1.5"><VisitaMark navy={false} className="size-3.5" />Colour V: step inside in 3D</span>
+          <span className="inline-flex items-center gap-1.5"><VisitaMark navy className="size-3.5" />Navy V: no 3D yet, tap for details</span>
         </p>
       </div>
 

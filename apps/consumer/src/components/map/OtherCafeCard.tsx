@@ -3,6 +3,8 @@ import { Clock, MapPin, Star, Store, X } from "lucide-react";
 import { Button } from "@visita/ui/button";
 import { cn } from "@visita/ui/utils";
 import { closingTime, fetchOtherCafe, type OtherCafe, type OtherCafeDetails } from "@/lib/discovery/google";
+import { GEOAPIFY_URL, OSM_COPYRIGHT_URL } from "@/lib/discovery/other-cafes";
+import { todaySummary } from "@/lib/venue/hours";
 import { DirectionsBeside } from "../venue/CafeDetails";
 
 // A cafe on Google that isn't on Visita yet (approved 2026-12-05), in
@@ -10,12 +12,25 @@ import { DirectionsBeside } from "../venue/CafeDetails";
 // directions, then the line that invites the owner in. Everything here is
 // Google's data, fetched when the pin is tapped and never stored, credited
 // "Info from Google" (their rules), with the photo's author named.
+//
+// On the regular map (2026-12-08) the same card shows an OpenStreetMap cafe:
+// name, address and hours when OSM has them, from the list already loaded,
+// credited "Info from OpenStreetMap · Powered by Geoapify". No rating or photo.
+
+/** Where "Directions" goes; a Google place id only for Google's cafes. */
+export interface DirectionsTo {
+  name: string;
+  address: string | null;
+  lat: number;
+  lng: number;
+  googlePlaceId: string | null;
+}
 
 interface Props {
   cafe: OtherCafe;
   distance: string | null;
   onClose: () => void;
-  onDirections: (details: OtherCafeDetails) => void;
+  onDirections: (to: DirectionsTo) => void;
   /** The tapped icon wasn't a cafe (Google's other icons are tappable too). */
   onNotCafe: () => void;
   /** The computer panel shows the photo; the phone card stays short. */
@@ -26,7 +41,10 @@ export function OtherCafeCard({ cafe, distance, onClose, onDirections, onNotCafe
   const [details, setDetails] = useState<OtherCafeDetails | null>(null);
   const [failed, setFailed] = useState(false);
 
+  const osm = cafe.osm ?? null;
+
   useEffect(() => {
+    if (osm) return; // Everything needed came with the list.
     const ctrl = new AbortController();
     setDetails(null);
     setFailed(false);
@@ -41,11 +59,20 @@ export function OtherCafeCard({ cafe, distance, onClose, onDirections, onNotCafe
 
   const panel = variant === "panel";
   const closes = details?.openNow ? closingTime(details.closesAt) : null;
+  const name = osm?.name ?? details?.name;
+  const address = osm ? osm.address : details?.address;
+  const today = osm?.hours ? todaySummary(osm.hours, new Date()) : null;
+  const loaded = Boolean(osm || details);
+  const directionsTo: DirectionsTo | null = osm
+    ? { name: osm.name, address: osm.address, lat: osm.lat, lng: osm.lng, googlePlaceId: null }
+    : details?.lat != null && details.lng != null
+      ? { name: details.name, address: details.address, lat: details.lat, lng: details.lng, googlePlaceId: details.id }
+      : null;
 
   return (
     <section
-      aria-label={details?.name ?? "Cafe"}
-      aria-busy={!details && !failed}
+      aria-label={name ?? "Cafe"}
+      aria-busy={!loaded && !failed}
       className={cn(
         "pointer-events-auto grid gap-3 text-card-foreground",
         panel ? "p-5 sm:p-6" : "surface-raised rounded-card p-5",
@@ -57,7 +84,7 @@ export function OtherCafeCard({ cafe, distance, onClose, onDirections, onNotCafe
             <Store className="size-3" aria-hidden="true" /> Not on Visita yet
           </span>
           <h2 className={cn("font-display font-semibold leading-tight", panel ? "text-2xl" : "text-xl")}>
-            {details?.name ?? (failed ? "Cafe" : <span className="inline-block h-6 w-40 animate-pulse rounded bg-muted align-middle" />)}
+            {name ?? (failed ? "Cafe" : <span className="inline-block h-6 w-40 animate-pulse rounded bg-muted align-middle" />)}
           </h2>
           {details?.rating != null && (
             <p className="flex items-center gap-1.5 text-sm">
@@ -71,7 +98,7 @@ export function OtherCafeCard({ cafe, distance, onClose, onDirections, onNotCafe
             </p>
           )}
         </div>
-        {details?.lat != null && <DirectionsBeside onClick={() => onDirections(details)} distance={distance} />}
+        {directionsTo && <DirectionsBeside onClick={() => onDirections(directionsTo)} distance={distance} />}
         <Button variant="ghost" size="icon-sm" className="-mr-2 -mt-1 shrink-0" aria-label="Close" onClick={onClose}>
           <X className="size-5" />
         </Button>
@@ -95,18 +122,25 @@ export function OtherCafeCard({ cafe, distance, onClose, onDirections, onNotCafe
 
       {failed && <p className="text-sm text-muted-foreground">Couldn't load this cafe's details. Try again in a moment.</p>}
 
-      {details && (
+      {loaded && (
         <div className="grid gap-1.5 text-sm">
-          {details.openNow !== null && (
+          {today && today.open !== null && (
+            <p className="flex items-center gap-2">
+              <Clock className="size-4 text-muted-foreground" aria-hidden="true" />
+              {today.open ? <span className="font-semibold text-success">Open now</span> : <span className="text-muted-foreground">{today.note}</span>}
+              {today.open && today.hours && <span className="text-muted-foreground">· {today.hours}</span>}
+            </p>
+          )}
+          {details && details.openNow !== null && (
             <p className="flex items-center gap-2">
               <Clock className="size-4 text-muted-foreground" aria-hidden="true" />
               {details.openNow ? <span className="font-semibold text-success">Open now</span> : <span className="text-muted-foreground">Closed now</span>}
               {closes && <span className="text-muted-foreground">· until {closes}</span>}
             </p>
           )}
-          {details.address && (
+          {address && (
             <p className="flex items-center gap-2">
-              <MapPin className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /> {details.address}
+              <MapPin className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /> {address}
             </p>
           )}
         </div>
@@ -116,14 +150,27 @@ export function OtherCafeCard({ cafe, distance, onClose, onDirections, onNotCafe
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <a href="/for-cafes" className="text-xs font-semibold text-primary hover:underline">Own this cafe? Get it on Visita</a>
-        <span className="text-[0.6875rem] text-muted-foreground">
-          Info from{" "}
-          {details?.googleMapsUri ? (
-            <a href={details.googleMapsUri} target="_blank" rel="noopener" className="font-semibold underline-offset-2 hover:underline">Google</a>
-          ) : (
-            <b>Google</b>
-          )}
-        </span>
+        {osm ? (
+          <span className="text-[0.6875rem] text-muted-foreground">
+            Info from{" "}
+            <a href={OSM_COPYRIGHT_URL} target="_blank" rel="noopener" title="© OpenStreetMap contributors" className="font-semibold underline-offset-2 hover:underline">
+              OpenStreetMap
+            </a>{" "}
+            · Powered by{" "}
+            <a href={GEOAPIFY_URL} target="_blank" rel="noopener" className="font-semibold underline-offset-2 hover:underline">
+              Geoapify
+            </a>
+          </span>
+        ) : (
+          <span className="text-[0.6875rem] text-muted-foreground">
+            Info from{" "}
+            {details?.googleMapsUri ? (
+              <a href={details.googleMapsUri} target="_blank" rel="noopener" className="font-semibold underline-offset-2 hover:underline">Google</a>
+            ) : (
+              <b>Google</b>
+            )}
+          </span>
+        )}
       </div>
     </section>
   );

@@ -60,6 +60,15 @@ gmp-advanced-marker:has(.visita-location-dot) { pointer-events: none; }
   .visita-location-accuracy { animation: none; }
 }
 
+/* 3D cafes' names beside their V pins, from zoom 14 (PinNames); a white halo reads on any street. */
+.visita-pin-name {
+  display: none;
+  text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff;
+}
+[data-pin-names] .visita-pin-name {
+  display: block;
+}
+
 /* Keep scan download status clear of the mobile walkthrough's cafe card. */
 @media (max-width: 767px) {
   .walkthrough-detail-pill {

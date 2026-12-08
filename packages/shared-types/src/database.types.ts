@@ -512,6 +512,42 @@ export type Database = {
           },
         ]
       }
+      osm_cafes: {
+        Row: {
+          address: string | null
+          fetched_at: string
+          hidden: boolean
+          kind: string | null
+          lat: number
+          lng: number
+          name: string
+          opening_hours: string | null
+          osm_ref: string
+        }
+        Insert: {
+          address?: string | null
+          fetched_at?: string
+          hidden?: boolean
+          kind?: string | null
+          lat: number
+          lng: number
+          name: string
+          opening_hours?: string | null
+          osm_ref: string
+        }
+        Update: {
+          address?: string | null
+          fetched_at?: string
+          hidden?: boolean
+          kind?: string | null
+          lat?: number
+          lng?: number
+          name?: string
+          opening_hours?: string | null
+          osm_ref?: string
+        }
+        Relationships: []
+      }
       platform_settings: {
         Row: {
           buildings_3d: boolean
@@ -1433,6 +1469,10 @@ export type Database = {
       claim_owner_invites: {
         Args: never
         Returns: number
+      }
+      admin_refresh_osm_cafes: {
+        Args: { p_cafes: Json }
+        Returns: Json
       }
       admin_vouchers: {
         Args: never

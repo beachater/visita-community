@@ -3,6 +3,7 @@ import { MAX_PHOTO_BYTES } from "@visita/uploads/photo";
 import { menuScanPath, rowsFromScan } from "./menu-scan";
 import type { MenuRow } from "../pages/venue/menu-form";
 import { eventPhotoPath, proofPath, reviewPhotoPath } from "./proof-route";
+import { OSM_REFRESH_PATH } from "./osm-cafes";
 import { PART_SIZE, type ScanKind } from "./scan-keys";
 import { supabase } from "./supabase";
 
@@ -147,4 +148,29 @@ export async function uploadScanFile(
 /** Moderators remove a review's photo, deleting the file too. */
 export async function removeReviewPhoto(reviewId: string): Promise<void> {
   await adminCall(reviewPhotoPath(reviewId), { method: "DELETE" });
+}
+
+export interface OtherCafesRefresh {
+  /** Coffee and tea shops Geoapify returned. */
+  found: number;
+  /** Left out because they're already on Visita. */
+  matched: number;
+  /** Now in the list (hidden ones aside). */
+  stored: number;
+  added: number;
+  updated: number;
+  removed: number;
+  sample: boolean;
+}
+
+/**
+ * Admins refresh the regular map's other cafes from Geoapify (2026-12-08).
+ * `sample` loads invented cafes instead; the Worker allows it only in local dev.
+ */
+export function refreshOtherCafes(sample = false): Promise<OtherCafesRefresh> {
+  return adminCall(OSM_REFRESH_PATH, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ sample }),
+  });
 }

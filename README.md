@@ -196,6 +196,29 @@ events and replies load fresh on every visit.
 Local setup: copy `apps/admin/.env.example` to `.env` and
 `.dev.vars.example` to `.dev.vars`, then `pnpm dev:admin` (port 4322).
 
+### Other cafes on the regular map (2026-12-08)
+
+With Google Maps off and "Show other cafes" on, the visitor map shows cafes
+that aren't on Visita yet from OpenStreetMap, fetched through Geoapify Places.
+The source follows the map: the Google map keeps Google's own cafes.
+
+- Admin › Settings › Map › **Refresh now** calls the admin Worker's
+  `POST /api/other-cafes/refresh`, which asks Geoapify for every
+  `catering.cafe` in the CDO box, keeps coffee and tea shops, leaves out
+  cafes already on Visita (distance + name match) and replaces the
+  `osm_cafes` list. Admins **Hide** wrong, closed or duplicate cafes there;
+  hides survive refreshes.
+- Visitors read `/api/other-cafes.json` on the consumer site (non-hidden
+  rows, edge-cached for 5 minutes). No browser ever calls Geoapify.
+- The key is the admin Worker secret `GEOAPIFY_API_KEY`: locally in
+  `apps/admin/.dev.vars`, in production
+  `npx wrangler secret put GEOAPIFY_API_KEY` from `apps/admin`. Without it,
+  Refresh now says the key isn't set up. Under `pnpm dev:admin`, **Load
+  sample cafes (local)** loads invented cafes (`osm-cafes-sample.ts`) so the
+  flow can be tried without a key.
+- Credit: "Info from OpenStreetMap · Powered by Geoapify" on the card, and
+  "Powered by Geoapify" in the map credits next to OpenStreetMap's.
+
 ## Analytics
 
 Owner analytics (PRD 4.4) are collected **only when the visitor chose "Allow
