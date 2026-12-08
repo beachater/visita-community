@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./walk-controller": "./src/walk-controller.ts"
+    "./walk-controller": "./src/walk-controller.ts",
+    "./hop": "./src/hop.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

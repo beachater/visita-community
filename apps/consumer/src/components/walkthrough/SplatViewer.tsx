@@ -6,6 +6,8 @@ import { floorEntry, normalizeScanPose, scanFloors, walkScene, type ScanExperien
 import type { DeviceProfile } from "../../lib/splat/device";
 import { splatFormat } from "../../lib/splat/source";
 import { createWalkController } from "@visita/splat/walk-controller";
+import { isDoubleTap, type TapPoint } from "@visita/splat/hop";
+import { JumpHint } from "./JumpHint";
 import { MovePad } from "./MovePad";
 import { SplatLoader, type LoadProgress } from "./SplatLoader";
 
@@ -68,6 +70,8 @@ export const SplatViewer = forwardRef<SplatViewerHandle, SplatViewerProps>(funct
   const experienceRef = useRef(experience);
   experienceRef.current = experience;
   const goToRef = useRef<(pose: ScanPose) => void>(() => {});
+  // Jump (approved 2026-12-08): Space on computers, double-tap on phones.
+  const jumpRef = useRef<() => void>(() => {});
   // A quick dip to navy hides a camera jump (motion audit 2026-12-06): fade in
   // 200 ms, move while covered, fade out 320 ms. Reduced motion: just move.
   const [dipping, setDipping] = useState(false);
@@ -165,7 +169,11 @@ export const SplatViewer = forwardRef<SplatViewerHandle, SplatViewerProps>(funct
       // Walk the room at eye height: virtual joystick on the left half of the
       // screen, drag to look on the right half. The walk controller replaces
       // the fly controller before fly mode attaches it.
-      (controls as unknown as { _flyController: PC.FlyController })._flyController = createWalkController(pc, walkScene(experienceRef.current), setFloor);
+      const walker = createWalkController(pc, walkScene(experienceRef.current), setFloor);
+      (controls as unknown as { _flyController: PC.FlyController })._flyController = walker;
+      jumpRef.current = () => {
+        if (walker.jump()) instance.renderNextFrame = true;
+      };
       controls.enableOrbit = false;
       controls.enableFly = true;
       controls.enablePan = false;
@@ -412,8 +420,45 @@ export const SplatViewer = forwardRef<SplatViewerHandle, SplatViewerProps>(funct
       app?.destroy();
       app = null;
       goToRef.current = () => {};
+      jumpRef.current = () => {};
     };
   }, [src, previewSrc, profile, splatBudget, attempt]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code !== "Space" || e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t?.closest("input, textarea, select, button, a, [contenteditable], [role=button], dialog")) return;
+      e.preventDefault();
+      jumpRef.current();
+    };
+    window.addEventListener("keydown", onKey);
+    const canvas = canvasRef.current;
+    let down: TapPoint | null = null;
+    let lastTap: TapPoint | null = null;
+    const onDown = (e: PointerEvent) => {
+      if (e.pointerType === "touch") down = { x: e.clientX, y: e.clientY, time: e.timeStamp };
+    };
+    const onUp = (e: PointerEvent) => {
+      if (e.pointerType !== "touch" || !down) return;
+      const tap = { x: e.clientX, y: e.clientY, time: e.timeStamp };
+      // A tap, not a drag or a hold.
+      const quick = tap.time - down.time < 250 && Math.hypot(tap.x - down.x, tap.y - down.y) < 12;
+      down = null;
+      if (!quick) return;
+      if (isDoubleTap(lastTap, tap)) {
+        lastTap = null;
+        jumpRef.current();
+      } else lastTap = tap;
+    };
+    canvas?.addEventListener("pointerdown", onDown);
+    canvas?.addEventListener("pointerup", onUp);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      canvas?.removeEventListener("pointerdown", onDown);
+      canvas?.removeEventListener("pointerup", onUp);
+    };
+  }, []);
 
   // The loader stays a moment after loading finishes so it can fade out, showing its last (full) progress.
   const loader = usePresence(progress.stage !== "done", 560);
@@ -437,6 +482,7 @@ export const SplatViewer = forwardRef<SplatViewerHandle, SplatViewerProps>(funct
       {!error && progress.stage === "done" && (
         <div className="walk-controls-in" style={{ display: "contents" }}>
           <MovePad touchStick={joystick} />
+          <JumpHint />
           {experience && <FloorSwitch experience={experience} floor={floor} onPick={(i) => { const pose = floorEntry(experience, i); if (pose) dipTo(pose); }} />}
         </div>
       )}
