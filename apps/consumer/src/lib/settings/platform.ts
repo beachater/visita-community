@@ -10,9 +10,11 @@ export interface PlatformSettings {
   googleMaps: boolean;
   /** Grey pins for cafes on Google that aren't on Visita yet. Only with googleMaps. */
   otherCafes: boolean;
+  /** Buildings rise in 3D when zoomed in close, on the standard map (2026-12-08). */
+  buildings3d: boolean;
 }
 
-export const DEFAULT_SETTINGS: PlatformSettings = { inAppDirections: false, googleMaps: false, otherCafes: false };
+export const DEFAULT_SETTINGS: PlatformSettings = { inAppDirections: false, googleMaps: false, otherCafes: false, buildings3d: false };
 
 /** Turn the REST response into settings; anything unexpected is the default. */
 export function parseSettings(rows: unknown): PlatformSettings {
@@ -25,6 +27,7 @@ export function parseSettings(rows: unknown): PlatformSettings {
     googleMaps,
     // Google's place data may only be shown on a Google map.
     otherCafes: googleMaps && r.other_cafes === true,
+    buildings3d: r.buildings_3d === true,
   };
 }
 
@@ -35,8 +38,12 @@ export function parseSettings(rows: unknown): PlatformSettings {
  * flipped. Never in production.
  */
 export function withDevOverride(s: PlatformSettings, search: string, dev: boolean): PlatformSettings {
-  if (!dev || new URLSearchParams(search).get("map") !== "google") return s;
-  return { googleMaps: true, otherCafes: true, inAppDirections: true };
+  if (!dev) return s;
+  const q = new URLSearchParams(search);
+  // ?buildings=3d previews 3D buildings on the standard map.
+  if (q.get("buildings") === "3d") s = { ...s, buildings3d: true };
+  if (q.get("map") !== "google") return s;
+  return { ...s, googleMaps: true, otherCafes: true, inAppDirections: true };
 }
 
 let pending: Promise<PlatformSettings> | null = null;
