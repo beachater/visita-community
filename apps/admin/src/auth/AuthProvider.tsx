@@ -36,6 +36,11 @@ interface AuthState {
 const AuthContext = createContext<AuthState | null>(null);
 
 async function loadAccess(userId: string): Promise<Access> {
+  // Owner invites (2026-12-08): cafes an admin invited this Google email to
+  // become theirs on sign-in, before the claims are read. A failure here only
+  // means no new cafes this time; the portal still loads.
+  const invited = await supabase.rpc("claim_owner_invites");
+  if (invited.error) console.error("[access] owner invites", invited.error);
   const [admin, claims] = await Promise.all([
     supabase.rpc("is_admin"),
     supabase
