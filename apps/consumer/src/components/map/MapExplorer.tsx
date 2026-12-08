@@ -38,6 +38,9 @@ import { MenuButton } from "./MenuButton";
 import { flushSync } from "react-dom";
 import { prefersReducedMotion, useLatest, usePresence } from "@/lib/motion";
 import { VenuePin } from "./VenuePin";
+import { MapLibreLocationDot } from "./LocationDot";
+import { useLocationWatch } from "./useLocationWatch";
+import { locateErrorMessage, type LocationFix } from "@/lib/discovery/location-dot";
 import { BASEMAP_KEY, setupMapLibre } from "./setup";
 
 setupMapLibre();
@@ -104,6 +107,13 @@ export function MapExplorer({ mode, title, lede }: Props) {
   const useGoogle = Boolean(settings?.googleMaps && googleConfig);
   const googleRef = useRef<GoogleMapHandle>(null);
   const [selectedOther, setSelectedOther] = useState<OtherCafe | null>(null);
+
+  // The blue location dot (added 2026-12-08). It follows the visitor only once
+  // they have allowed location (`here` is set by a locate tap or directions),
+  // pauses while the 3D walkthrough covers the map, and is never stored or sent.
+  const liveFix = useLocationWatch(Boolean(here) && !walkthrough);
+  const dot: LocationFix | null = liveFix ?? (here ? { ...here, accuracy: null, heading: null } : null);
+  const onLocateError = useCallback((error: GeolocationPositionError | null) => toast(locateErrorMessage(error?.code ?? null)), []);
 
   // Directions drawn on the Google map, when "Directions on the map" is on.
   const [routeTo, setRouteTo] = useState<{ target: DirectionsTarget; from: Coords; to: Coords } | null>(null);
@@ -456,7 +466,8 @@ export function MapExplorer({ mode, title, lede }: Props) {
           }}
           onMapClick={closeAll}
           onLocate={setHere}
-          here={routeTo ? routeTo.from : here}
+          onLocateError={onLocateError}
+          here={dot}
           route={route?.path ?? null}
           padding={mapPadding}
           controlsPosition={mode === "hero" ? "bottom-right" : "top-right"}
@@ -481,7 +492,9 @@ export function MapExplorer({ mode, title, lede }: Props) {
             showLocate
             className={mode === "hero" ? cn("map-home-controls", (anySelected || routeTo) && "map-home-controls-selected") : "mt-16"}
             onLocate={({ latitude, longitude }) => setHere({ lat: latitude, lng: longitude })}
+            onLocateError={onLocateError}
           />
+          {dot && <MapLibreLocationDot fix={dot} />}
           {pins.map((v) => (
             <MapMarker key={v.slug} longitude={v.lng} latitude={v.lat} anchor="bottom">
               <MarkerContent>
