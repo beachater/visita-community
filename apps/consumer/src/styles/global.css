@@ -259,29 +259,33 @@
 .walkthrough-floor-switch button:focus-visible { outline: 2px solid var(--sky); outline-offset: 2px; }
 @media (min-width: 768px) { .walkthrough-floor-switch { top: .75rem; left: calc(50% + var(--panel-w, 0px) / 2); } }
 /* Markers in the walkthrough (approved 2026-12-08): white icon pins placed
-   each frame by the viewer (transform from the top-left), and a small card. */
+   each frame by the viewer (transform from the top-left). The selected pin
+   opens into a label (option B, Apple HIG: 44 pt tall, the whole label is
+   the tap target): icon, label, and the note as a second line. */
 .walk-marker {
-  position: absolute; left: 0; top: 0; z-index: 15;
-  width: 2.5rem; height: 2.5rem; border: 0; border-radius: 999px; cursor: pointer;
-  display: grid; place-items: center; background: rgb(255 255 255 / .94); color: var(--navy);
+  position: absolute; left: 0; top: 0; z-index: 1;
+  display: flex; align-items: center; gap: .625rem;
+  width: 2.5rem; height: 2.5rem; padding: 0; border: 0; border-radius: 999px; cursor: pointer;
+  background: rgb(255 255 255 / .94); color: var(--navy); text-align: left;
   box-shadow: 0 8px 18px -8px rgb(0 0 0 / .7);
-  transition: background-color var(--duration-fast, 260ms) var(--ease-out-soft, ease-out), box-shadow var(--duration-fast, 260ms) var(--ease-out-soft, ease-out);
 }
-.walk-marker.is-on { background: var(--primary); color: var(--primary-foreground); box-shadow: 0 0 0 4px rgb(181 212 244 / .7), 0 8px 18px -8px rgb(0 0 0 / .7); }
+.walk-marker-icon { width: 2.5rem; height: 2.5rem; flex: none; display: grid; place-items: center; border-radius: 999px; }
+.walk-marker.is-open {
+  width: auto; height: auto; min-height: 2.75rem; max-width: min(18rem, calc(100vw - 2rem));
+  padding: .375rem 1rem .375rem .375rem; z-index: 2;
+  background: var(--primary); color: var(--primary-foreground);
+  box-shadow: 0 0 0 4px rgb(181 212 244 / .7), 0 10px 22px -10px rgb(0 0 0 / .7);
+  animation: walk-label-in var(--duration-fast, 260ms) var(--ease-out-soft, ease-out) both;
+}
+.walk-marker.is-open .walk-marker-icon { width: 2rem; height: 2rem; background: rgb(255 255 255 / .16); }
+.walk-marker.is-open.has-note { border-radius: 1.375rem; align-items: flex-start; padding-bottom: .5rem; }
+.walk-marker-text { display: grid; gap: 1px; min-width: 0; }
+.walk-marker-text b { font: 800 .9375rem/1.25 var(--font-display, inherit); }
+.walk-marker-text span { font-size: .8125rem; line-height: 1.35; color: #DCEBF9; }
+.walk-marker.has-note .walk-marker-text { padding-top: .1875rem; }
 .walk-marker:focus-visible { outline: 2px solid var(--sky); outline-offset: 3px; }
-.walk-marker-card {
-  position: absolute; z-index: 16; display: flex; align-items: center; gap: .75rem;
-  background: #fff; color: var(--navy); box-shadow: 0 18px 40px -18px rgb(0 0 0 / .7);
-  animation: walk-card-in var(--duration-fast, 260ms) var(--ease-out-soft, ease-out) both;
-}
-.walk-marker-card.is-follow { left: 0; top: 0; width: 16rem; padding: .75rem .875rem; border-radius: 1rem; }
-.walk-marker-card.is-docked {
-  left: 1rem; right: 1rem; padding: .875rem 1rem; border-radius: 1.25rem;
-  bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 66px + .75rem);
-}
-.walk-marker-card-icon { width: 2.5rem; height: 2.5rem; flex: none; border-radius: 999px; display: grid; place-items: center; background: var(--accent); color: var(--primary); }
-@keyframes walk-card-in { from { opacity: 0; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .walk-marker-card { animation: none; } .walk-marker { transition: none; } }
+@keyframes walk-label-in { from { opacity: .6; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .walk-marker.is-open { animation: none; } }
 @keyframes splat-breathe { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
 .splat-loader-breathe { animation: splat-breathe 1.6s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .splat-loader-breathe { animation: none; } }
