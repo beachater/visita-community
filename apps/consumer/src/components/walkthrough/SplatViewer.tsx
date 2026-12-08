@@ -4,7 +4,6 @@ import type * as PC from "playcanvas";
 import type { CameraControls } from "playcanvas/scripts/esm/camera-controls.mjs";
 import { floorEntry, GROUND_FLOOR, lookAngles, markerIcon, nearestTurn, normalizeScanPose, scanFloors, walkScene, type ScanExperience, type ScanMarker, type ScanPose } from "@visita/shared-types";
 import { MarkerIcon } from "@visita/ui/marker-icon";
-import { X } from "lucide-react";
 import type { DeviceProfile } from "../../lib/splat/device";
 import { splatFormat } from "../../lib/splat/source";
 import { createWalkController } from "@visita/splat/walk-controller";
@@ -96,11 +95,9 @@ export const SplatViewer = forwardRef<SplatViewerHandle, SplatViewerProps>(funct
   // frame (positioned directly, no re-render); far ones shrink and fade.
   const [selectedMarker, setSelectedMarker] = useState<string | null>(null);
   const pinEls = useRef(new Map<string, HTMLButtonElement>());
-  const cardEl = useRef<HTMLDivElement>(null);
   const floors = experience ? scanFloors(experience) : [];
   const floorId = floors[floor]?.id ?? GROUND_FLOOR;
   const visibleMarkers = showMarkers ? (experience?.markers ?? []).filter((m) => (m.floorId ?? GROUND_FLOOR) === floorId) : [];
-  const openMarker = visibleMarkers.find((m) => m.id === selectedMarker) ?? null;
   const markerState = useRef({ list: visibleMarkers, selected: selectedMarker });
   markerState.current = { list: visibleMarkers, selected: selectedMarker };
   const floorRef = useRef(floor);
@@ -275,17 +272,19 @@ export const SplatViewer = forwardRef<SplatViewerHandle, SplatViewerProps>(funct
           if (!el) continue;
           markerAt.set(m.position[0], m.position[1], m.position[2]);
           const dx = markerAt.x - p.x, dy = markerAt.y - p.y, dz = markerAt.z - p.z;
-          if (dx * f.x + dy * f.y + dz * f.z < 0.2) { el.style.visibility = "hidden"; if (m.id === selected && cardEl.current) cardEl.current.style.visibility = "hidden"; continue; }
+          if (dx * f.x + dy * f.y + dz * f.z < 0.2) { el.style.visibility = "hidden"; continue; }
           camera.camera!.worldToScreen(markerAt, onScreen);
           const d = Math.hypot(dx, dy, dz);
           const scale = Math.min(1, Math.max(0.7, 3 / d));
           el.style.visibility = "visible";
           el.style.opacity = String(d < 5 ? 1 : d > 12 ? 0.5 : 1 - ((d - 5) / 7) * 0.5);
-          el.style.transform = `translate(${onScreen.x}px, ${onScreen.y}px) translate(-50%, -50%) scale(${m.id === selected ? 1 : scale})`;
-          if (m.id === selected && cardEl.current?.dataset.follow === "1") {
-            cardEl.current.style.visibility = "visible";
-            cardEl.current.style.transform = `translate(${onScreen.x + 26}px, ${onScreen.y - 24}px) translateY(-100%)`;
-          }
+          if (m.id === selected) {
+            // The open label keeps its icon on the spot and opens to the right,
+            // shifted back in when it would run off the screen.
+            const w = el.offsetWidth, h = el.offsetHeight, room = canvas.clientWidth;
+            const left = Math.max(8, Math.min(onScreen.x - 22, room - w - 8));
+            el.style.transform = `translate(${left}px, ${onScreen.y - h / 2}px)`;
+          } else el.style.transform = `translate(${onScreen.x}px, ${onScreen.y}px) translate(-50%, -50%) scale(${scale})`;
         }
       };
       instance.on("update", () => {
@@ -525,15 +524,17 @@ export const SplatViewer = forwardRef<SplatViewerHandle, SplatViewerProps>(funct
     let down: TapPoint | null = null;
     let lastTap: TapPoint | null = null;
     const onDown = (e: PointerEvent) => {
-      if (e.pointerType === "touch") down = { x: e.clientX, y: e.clientY, time: e.timeStamp };
+      down = { x: e.clientX, y: e.clientY, time: e.timeStamp };
     };
     const onUp = (e: PointerEvent) => {
-      if (e.pointerType !== "touch" || !down) return;
+      if (!down) return;
       const tap = { x: e.clientX, y: e.clientY, time: e.timeStamp };
       // A tap, not a drag or a hold.
       const quick = tap.time - down.time < 250 && Math.hypot(tap.x - down.x, tap.y - down.y) < 12;
       down = null;
       if (!quick) return;
+      setSelectedMarker(null);
+      if (e.pointerType !== "touch") return;
       if (isDoubleTap(lastTap, tap)) {
         lastTap = null;
         jumpRef.current();
@@ -547,9 +548,6 @@ export const SplatViewer = forwardRef<SplatViewerHandle, SplatViewerProps>(funct
       canvas?.removeEventListener("pointerup", onUp);
     };
   }, []);
-
-  // Computers: the card sits beside its pin. Phones: above the cafe bar.
-  const followCard = typeof window !== "undefined" && !window.matchMedia("(max-width: 767px)").matches;
 
   // The loader stays a moment after loading finishes so it can fade out, showing its last (full) progress.
   const loader = usePresence(progress.stage !== "done", 560);
@@ -579,27 +577,21 @@ export const SplatViewer = forwardRef<SplatViewerHandle, SplatViewerProps>(funct
               key={m.id}
               type="button"
               ref={(el) => { if (el) pinEls.current.set(m.id, el); else pinEls.current.delete(m.id); }}
-              aria-label={m.note ? `${m.label}: ${m.note}` : m.label}
-              aria-pressed={m.id === selectedMarker}
+              aria-label={m.id === selectedMarker ? undefined : m.note ? `${m.label}: ${m.note}` : m.label}
+              aria-expanded={m.id === selectedMarker}
               onClick={() => setSelectedMarker((id) => (id === m.id ? null : m.id))}
-              className={`walk-marker ${m.id === selectedMarker ? "is-on" : ""}`}
+              className={`walk-marker ${m.id === selectedMarker ? "is-open" : ""} ${m.note ? "has-note" : ""}`}
               style={{ visibility: "hidden" }}
             >
-              <MarkerIcon kind={markerIcon(m)} className="size-[18px]" />
+              <span className="walk-marker-icon"><MarkerIcon kind={markerIcon(m)} className="size-[18px]" /></span>
+              {m.id === selectedMarker && (
+                <span className="walk-marker-text">
+                  <b>{m.label}</b>
+                  {m.note && <span>{m.note}</span>}
+                </span>
+              )}
             </button>
           ))}
-          {openMarker && (
-            <div ref={cardEl} role="dialog" aria-label={openMarker.label} data-follow={followCard ? "1" : "0"} className={`walk-marker-card ${followCard ? "is-follow" : "is-docked"}`} style={followCard ? { visibility: "hidden" } : undefined}>
-              {!followCard && <span className="walk-marker-card-icon"><MarkerIcon kind={markerIcon(openMarker)} className="size-[18px]" /></span>}
-              <span className="min-w-0 flex-1">
-                <b className="block font-display text-[0.9375rem] leading-tight">{openMarker.label}</b>
-                {openMarker.note && <span className="mt-0.5 block text-[0.8125rem] text-muted-foreground">{openMarker.note}</span>}
-              </span>
-              <button type="button" aria-label="Close" onClick={() => setSelectedMarker(null)} className="grid size-8 shrink-0 place-items-center rounded-full bg-muted text-navy">
-                <X className="size-4" aria-hidden="true" />
-              </button>
-            </div>
-          )}
           {experience && <FloorSwitch experience={experience} floor={floor} onPick={(i) => { const pose = floorEntry(experience, i); if (pose) dipTo(pose); }} />}
         </div>
       )}
