@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { namedFlavor } from "@protomaps/basemaps";
-import { CDO_BOUNDS, CDO_CENTER, mapStyle } from "./map-style";
+import { CDO_BOUNDS, CDO_CENTER, MIST, mapStyle } from "./map-style";
 
 const url = "https://assets.example/basemaps/cdo-20260927.pmtiles";
 
@@ -17,7 +17,13 @@ describe("mapStyle", () => {
   it("labels in English", () => expect(JSON.stringify(style.layers)).toMatch(/name:en/));
   it("fills beyond the extract with land colour, not a grey slab", () => {
     const bg = style.layers.find((l) => l.type === "background") as { paint?: { "background-color"?: string } } | undefined;
-    expect(bg?.paint?.["background-color"]).toBe(namedFlavor("light").earth);
+    expect(bg?.paint?.["background-color"]).toBe(MIST.earth);
+  });
+  it("uses Visita's Mist colours: white buildings, blue roads", () => {
+    const json = JSON.stringify(style.layers);
+    expect(json).toContain(MIST.buildings);
+    expect(json).toContain(MIST.major);
+    expect(MIST.earth).not.toBe(namedFlavor("light").earth);
   });
   it("has fonts and icons for labels", () => {
     expect(style.glyphs).toMatch(/\{fontstack\}.*\{range\}/);

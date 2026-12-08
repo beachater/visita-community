@@ -18,8 +18,30 @@ export const CDO_BOUNDS: [[number, number], [number, number]] = [
 
 const ASSETS = "https://protomaps.github.io/basemaps-assets";
 
+/**
+ * Visita's map colours ("Mist", approved 2026-12-08): white buildings on a pale
+ * blue-grey land, with roads in soft Visita blues so streets are easy to follow
+ * and the amber pins still stand out. Everything else (water, parks, labels)
+ * stays Protomaps' light flavour.
+ */
+const ROAD_MINOR = "#D3E3F3";
+const ROAD_MAJOR = "#B5D4F4"; // brand mist
+const ROAD_EDGE = "#9FC3E8";
+export const MIST = {
+  earth: "#EEF2F6",
+  buildings: "#FFFFFF",
+  other: ROAD_MINOR, minor_service: ROAD_MINOR, minor_a: ROAD_MINOR, minor_b: ROAD_MINOR,
+  link: ROAD_MAJOR, major: ROAD_MAJOR, highway: ROAD_MAJOR,
+  bridges_other: ROAD_MINOR, bridges_minor: ROAD_MINOR, bridges_link: ROAD_MAJOR, bridges_major: ROAD_MAJOR, bridges_highway: ROAD_MAJOR,
+  tunnel_other: ROAD_MINOR, tunnel_minor: ROAD_MINOR, tunnel_link: ROAD_MAJOR, tunnel_major: ROAD_MAJOR, tunnel_highway: ROAD_MAJOR,
+  minor_service_casing: ROAD_EDGE, minor_casing: ROAD_EDGE, link_casing: ROAD_EDGE,
+  major_casing_early: ROAD_EDGE, major_casing_late: ROAD_EDGE, highway_casing_early: ROAD_EDGE, highway_casing_late: ROAD_EDGE,
+  bridges_other_casing: ROAD_EDGE, bridges_minor_casing: ROAD_EDGE, bridges_link_casing: ROAD_EDGE,
+  bridges_major_casing: ROAD_EDGE, bridges_highway_casing: ROAD_EDGE,
+} as const;
+
 export function mapStyle(basemapUrl: string): StyleSpecification {
-  const flavor = { ...namedFlavor("light") }; // a copy: namedFlavor may return a shared constant
+  const flavor = { ...namedFlavor("light"), ...MIST }; // a copy: namedFlavor may return a shared constant
   // Beyond the CDO extract there's no data; painting the background in the
   // land colour stops the tilted view showing a grey slab at the edges.
   flavor.background = flavor.earth;
@@ -59,8 +81,8 @@ export function buildings3dLayer(): LayerSpecification {
     minzoom: 15,
     filter: ["in", ["get", "kind"], ["literal", ["building", "building_part"]]],
     paint: {
-      // A soft grey, a little darker for tall buildings, so landmarks read.
-      "fill-extrusion-color": ["interpolate", ["linear"], height, 0, "#e3e7ec", 40, "#c9d2dc"],
+      // White like the flat buildings (Mist), a touch cooler for tall ones so landmarks read.
+      "fill-extrusion-color": ["interpolate", ["linear"], height, 0, "#ffffff", 40, "#eef2f6"],
       "fill-extrusion-height": ["interpolate", ["linear"], ["zoom"], 15, 0, 16, height],
       "fill-extrusion-base": ["interpolate", ["linear"], ["zoom"], 15, 0, 16, ["coalesce", ["get", "min_height"], 0]],
       "fill-extrusion-opacity": 0.9,
