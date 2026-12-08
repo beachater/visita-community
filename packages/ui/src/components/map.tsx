@@ -824,6 +824,10 @@ type MapControlsProps = {
   className?: string;
   /** Callback with user coordinates when located */
   onLocate?: (coords: { longitude: number; latitude: number }) => void;
+  /** Visita (2026-12-08): locating failed; null when the browser has no geolocation. */
+  onLocateError?: (error: GeolocationPositionError | null) => void;
+  /** Visita (2026-12-08): room panels take, so the located spot lands in the visible area. */
+  locatePadding?: () => { top: number; right: number; bottom: number; left: number };
 };
 
 const positionClasses = {
@@ -881,6 +885,8 @@ function MapControls({
   showFullscreen = false,
   className,
   onLocate,
+  locatePadding,
+  onLocateError,
 }: MapControlsProps) {
   const { map } = useMap();
   const [waitingForLocation, setWaitingForLocation] = useState(false);
@@ -898,7 +904,7 @@ function MapControls({
   }, [map]);
 
   const handleLocate = useCallback(() => {
-    if (!("geolocation" in navigator)) return;
+    if (!("geolocation" in navigator)) return onLocateError?.(null);
     setWaitingForLocation(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
@@ -910,19 +916,21 @@ function MapControls({
           center: [coords.longitude, coords.latitude],
           zoom: 14,
           duration: 1500,
+          ...(locatePadding ? { padding: locatePadding() } : {}),
         });
         onLocate?.(coords);
         setWaitingForLocation(false);
       },
       (error) => {
-        console.error("Error getting location:", error);
+        // Visita: tell the visitor (a short toast) instead of only the console.
+        onLocateError?.(error);
         setWaitingForLocation(false);
       },
       // Without a timeout the spec default is Infinity: a dismissed permission
       // prompt would leave the button disabled forever.
       { timeout: 10000 },
     );
-  }, [map, onLocate]);
+  }, [map, onLocate, onLocateError, locatePadding]);
 
   const handleFullscreen = useCallback(() => {
     const container = map?.getContainer();
