@@ -5,11 +5,12 @@ import { Button } from "@visita/ui/button";
 import { Switch } from "@visita/ui/switch";
 import { cn } from "@visita/ui/utils";
 import { supabase } from "@/lib/supabase";
-import { DEMAND_SORTS, demandView, type DemandRow, type DemandSort } from "./demand-queue";
+import { DEMAND_SORTS, demandRowKey, demandView, type DemandRow, type DemandSort } from "./demand-queue";
 
 // PRD 4.5 demand queue (Tier 2): the cafes visitors most want to see inside,
 // from "I want to see inside" taps. It's the list of cafes to approach for a
-// scan next. Totals only; who tapped stays in the database.
+// scan next. Totals only; who tapped stays in the database. Since 2026-12-09
+// OpenStreetMap cafes (not on Visita yet) are listed too, without a link.
 
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-PH", { timeZone: "Asia/Manila", dateStyle: "medium" });
 
@@ -86,8 +87,9 @@ export function DemandQueue() {
       {shown.length > 0 && (
         <ol className="grid gap-3">
           {shown.map((r, i) => (
-            <li key={r.venue_id}>
-              <Link to={`/admin/venues/${r.venue_id}`} className="grid gap-3 rounded-card bg-card p-4 shadow-card transition-colors hover:bg-accent/40 sm:grid-cols-[2rem_minmax(0,1fr)_auto_1rem] sm:items-center sm:gap-4">
+            <li key={demandRowKey(r)}>
+              {r.venue_id ? (
+                <Link to={`/admin/venues/${r.venue_id}`} className="grid gap-3 rounded-card bg-card p-4 shadow-card transition-colors hover:bg-accent/40 sm:grid-cols-[2rem_minmax(0,1fr)_auto_1rem] sm:items-center sm:gap-4">
                 <span className="hidden text-sm font-medium text-muted-foreground sm:block" aria-hidden="true">
                   {i + 1}
                 </span>
@@ -95,9 +97,15 @@ export function DemandQueue() {
                   <span className="truncate font-medium">{r.name}</span>
                   {r.address && <span className="truncate text-sm text-muted-foreground">{r.address}</span>}
                   <span className="flex flex-wrap gap-1.5 text-xs">
-                    {r.scanned && <span className="rounded-full bg-success/10 px-2 py-0.5 font-medium text-success">Scanned since</span>}
-                    {r.has_owner ? <span className="rounded-full bg-accent px-2 py-0.5">Has an owner on Visita</span> : <span className="rounded-full bg-accent px-2 py-0.5">No owner yet</span>}
-                    {!r.is_published && <span className="rounded-full bg-accent px-2 py-0.5 text-muted-foreground">Not published</span>}
+                    {r.source === "osm" ? (
+                      <span className="rounded-full bg-accent px-2 py-0.5">Not on Visita yet · OpenStreetMap</span>
+                    ) : (
+                      <>
+                        {r.scanned && <span className="rounded-full bg-success/10 px-2 py-0.5 font-medium text-success">Scanned since</span>}
+                        {r.has_owner ? <span className="rounded-full bg-accent px-2 py-0.5">Has an owner on Visita</span> : <span className="rounded-full bg-accent px-2 py-0.5">No owner yet</span>}
+                        {!r.is_published && <span className="rounded-full bg-accent px-2 py-0.5 text-muted-foreground">Not published</span>}
+                      </>
+                    )}
                   </span>
                 </span>
                 <dl className="grid grid-cols-3 gap-4 text-center sm:text-right">
@@ -119,7 +127,48 @@ export function DemandQueue() {
                   </p>
                 </dl>
                 <ChevronRight className="hidden size-4 text-muted-foreground sm:block" aria-hidden="true" />
-              </Link>
+                </Link>
+              ) : (
+                <div className="grid gap-3 rounded-card bg-card p-4 shadow-card sm:grid-cols-[2rem_minmax(0,1fr)_auto_1rem] sm:items-center sm:gap-4">
+                <span className="hidden text-sm font-medium text-muted-foreground sm:block" aria-hidden="true">
+                  {i + 1}
+                </span>
+                <span className="grid min-w-0 gap-1">
+                  <span className="truncate font-medium">{r.name}</span>
+                  {r.address && <span className="truncate text-sm text-muted-foreground">{r.address}</span>}
+                  <span className="flex flex-wrap gap-1.5 text-xs">
+                    {r.source === "osm" ? (
+                      <span className="rounded-full bg-accent px-2 py-0.5">Not on Visita yet · OpenStreetMap</span>
+                    ) : (
+                      <>
+                        {r.scanned && <span className="rounded-full bg-success/10 px-2 py-0.5 font-medium text-success">Scanned since</span>}
+                        {r.has_owner ? <span className="rounded-full bg-accent px-2 py-0.5">Has an owner on Visita</span> : <span className="rounded-full bg-accent px-2 py-0.5">No owner yet</span>}
+                        {!r.is_published && <span className="rounded-full bg-accent px-2 py-0.5 text-muted-foreground">Not published</span>}
+                      </>
+                    )}
+                  </span>
+                </span>
+                <dl className="grid grid-cols-3 gap-4 text-center sm:text-right">
+                  <div>
+                    <dt className="text-xs text-muted-foreground">7 days</dt>
+                    <dd className="text-lg font-medium tabular-nums">{r.last_7_days}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted-foreground">30 days</dt>
+                    <dd className="text-lg font-medium tabular-nums">{r.last_30_days}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted-foreground">All time</dt>
+                    <dd className="text-lg font-medium tabular-nums">{r.total}</dd>
+                  </div>
+                  <p className="col-span-3 text-xs text-muted-foreground">
+                    Latest {day(r.last_at)}
+                    {r.signed_in > 0 && ` · ${r.signed_in} signed in`}
+                  </p>
+                </dl>
+                <span aria-hidden="true" />
+                </div>
+              )}
             </li>
           ))}
         </ol>

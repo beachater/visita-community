@@ -468,6 +468,7 @@ export type Database = {
           lat: number | null
           lng: number | null
           name: string | null
+          osm_ref: string | null
           profile_id: string | null
           venue_id: string | null
         }
@@ -480,6 +481,7 @@ export type Database = {
           lat?: number | null
           lng?: number | null
           name?: string | null
+          osm_ref?: string | null
           profile_id?: string | null
           venue_id?: string | null
         }
@@ -492,6 +494,7 @@ export type Database = {
           lat?: number | null
           lng?: number | null
           name?: string | null
+          osm_ref?: string | null
           profile_id?: string | null
           venue_id?: string | null
         }
@@ -1538,9 +1541,11 @@ export type Database = {
           last_7_days: number
           last_at: string
           name: string
+          osm_ref: string
           scanned: boolean
           signed_in: number
           slug: string
+          source: string
           total: number
           venue_id: string
         }[]

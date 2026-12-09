@@ -2,9 +2,12 @@
 // admin_demand_queue(); this only decides what to show and in what order.
 
 export interface DemandRow {
-  venue_id: string;
+  /** 'visita': a cafe in venues; 'osm': an OpenStreetMap cafe not on Visita (2026-12-09). */
+  source: "visita" | "osm";
+  venue_id: string | null;
+  osm_ref: string | null;
   name: string;
-  slug: string;
+  slug: string | null;
   address: string | null;
   is_published: boolean;
   /** Scanned since the requests came in: the demand has been met. */
@@ -36,3 +39,6 @@ const by: Record<DemandSort, (a: DemandRow, b: DemandRow) => number> = {
 export function demandView(rows: DemandRow[], { sort, showScanned }: { sort: DemandSort; showScanned: boolean }): DemandRow[] {
   return rows.filter((r) => showScanned || !r.scanned).sort(by[sort]);
 }
+
+/** A stable key for a row of either kind. */
+export const demandRowKey = (r: DemandRow) => r.venue_id ?? `osm:${r.osm_ref}`;

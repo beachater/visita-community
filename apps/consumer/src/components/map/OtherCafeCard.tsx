@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Clock, MapPin, Star, Store, X } from "lucide-react";
+import { Check, Clock, Eye, MapPin, Star, Store, X } from "lucide-react";
 import { Button } from "@visita/ui/button";
 import { cn } from "@visita/ui/utils";
 import { closingTime, fetchOtherCafe, type OtherCafe, type OtherCafeDetails } from "@/lib/discovery/google";
@@ -35,9 +35,14 @@ interface Props {
   onNotCafe: () => void;
   /** The computer panel shows the photo; the phone card stays short. */
   variant: "panel" | "card";
+  /**
+   * "I want to see inside" (2026-12-09): OpenStreetMap cafes only, since
+   * no 3D means not on Visita yet. Google's cafes are never stored.
+   */
+  demand?: { demanded: boolean; pending: boolean; onDemand: () => void } | null;
 }
 
-export function OtherCafeCard({ cafe, distance, onClose, onDirections, onNotCafe, variant }: Props) {
+export function OtherCafeCard({ cafe, distance, onClose, onDirections, onNotCafe, variant, demand = null }: Props) {
   const [details, setDetails] = useState<OtherCafeDetails | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -147,6 +152,17 @@ export function OtherCafeCard({ cafe, distance, onClose, onDirections, onNotCafe
       )}
 
       {panel && <p className="rounded-2xl bg-muted/60 px-3 py-2.5 text-xs text-muted-foreground">No 3D walkthrough, menu or Wi-Fi details yet.</p>}
+
+      {demand &&
+        (demand.demanded ? (
+          <Button size="lg" variant="secondary" className="w-full" disabled>
+            <Check /> Request sent
+          </Button>
+        ) : (
+          <Button size="lg" className="w-full" onClick={demand.onDemand} disabled={demand.pending}>
+            <Eye /> {demand.pending ? "Sending…" : "I want to see inside"}
+          </Button>
+        ))}
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <a href="/for-cafes" className="text-xs font-semibold text-primary hover:underline">Own this cafe? Get it on Visita</a>
