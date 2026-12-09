@@ -3,14 +3,24 @@
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const DEVICE = /^[A-Za-z0-9_-]{16,64}$/;
+/** An OpenStreetMap cafe's ref, as osm_cafes stores it (2026-12-09). */
+const OSM_REF = /^(node|way|relation|geoapify)\/[A-Za-z0-9_-]+$/;
 
-export type DemandBody = { ok: true; slug: string; deviceId: string } | { ok: false; error: string };
+/** A Visita cafe (by slug) or an OpenStreetMap cafe (by ref), never both. */
+export type DemandBody =
+  | { ok: true; slug: string; deviceId: string }
+  | { ok: true; osmRef: string; deviceId: string }
+  | { ok: false; error: string };
 
 export function parseDemandBody(body: unknown): DemandBody {
   if (!body || typeof body !== "object") return { ok: false, error: "Expected a JSON body." };
-  const { slug, deviceId } = body as Record<string, unknown>;
-  if (typeof slug !== "string" || slug.length > 120 || !SLUG.test(slug)) return { ok: false, error: "Unknown cafe." };
+  const { slug, osmRef, deviceId } = body as Record<string, unknown>;
   if (typeof deviceId !== "string" || !DEVICE.test(deviceId)) return { ok: false, error: "Missing device id." };
+  if (osmRef !== undefined && slug === undefined) {
+    if (typeof osmRef !== "string" || osmRef.length > 320 || !OSM_REF.test(osmRef)) return { ok: false, error: "Unknown cafe." };
+    return { ok: true, osmRef, deviceId };
+  }
+  if (typeof slug !== "string" || slug.length > 120 || !SLUG.test(slug)) return { ok: false, error: "Unknown cafe." };
   return { ok: true, slug, deviceId };
 }
 

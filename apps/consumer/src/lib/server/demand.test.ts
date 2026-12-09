@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 import { networkKey, parseDemandBody } from "./demand";
 
 describe("parseDemandBody", () => {
+  it("takes an OpenStreetMap cafe's ref (2026-12-09)", () =>
+    expect(parseDemandBody({ osmRef: "node/123456", deviceId: "k3v9x0aZ-b7_Qw12" })).toEqual({ ok: true, osmRef: "node/123456", deviceId: "k3v9x0aZ-b7_Qw12" }));
+  it("rejects a malformed OpenStreetMap ref", () => expect(parseDemandBody({ osmRef: "node/1?x=y", deviceId: "k3v9x0aZ-b7_Qw12" }).ok).toBe(false));
+  it("uses the slug when both a slug and a ref come", () => expect(parseDemandBody({ slug: "kape", osmRef: "node/1", deviceId: "k3v9x0aZ-b7_Qw12" }).ok).toBe(true));
   it("accepts a venue slug and device id", () =>
     expect(parseDemandBody({ slug: "gaston-park", deviceId: "k3v9x0aZ-b7_Qw12" })).toEqual({ ok: true, slug: "gaston-park", deviceId: "k3v9x0aZ-b7_Qw12" }));
   it.each<[unknown, string]>([

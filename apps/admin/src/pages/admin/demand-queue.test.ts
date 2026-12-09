@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { demandView, type DemandRow } from "./demand-queue";
+import { demandRowKey, demandView, type DemandRow } from "./demand-queue";
 
 const row = (over: Partial<DemandRow>): DemandRow => ({
+  source: "visita",
   venue_id: "v1",
+  osm_ref: null,
   name: "Kape",
   slug: "kape",
   address: null,
@@ -35,5 +37,12 @@ describe("demandView", () => {
   it("doesn't reorder the rows it was given", () => {
     demandView(rows, { sort: "total", showScanned: true });
     expect(ids(rows)).toEqual(["a", "b", "c"]);
+  });
+});
+
+describe("demandRowKey", () => {
+  it("keys Visita cafes by venue and OpenStreetMap cafes by ref", () => {
+    expect(demandRowKey(row({ venue_id: "v9" }))).toBe("v9");
+    expect(demandRowKey(row({ source: "osm", venue_id: null, slug: null, osm_ref: "node/42" }))).toBe("osm:node/42");
   });
 });

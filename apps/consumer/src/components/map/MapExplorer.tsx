@@ -5,7 +5,7 @@ import { Map, MapControls, MapMarker, MarkerContent, type MapRef } from "@visita
 import { Toaster } from "@visita/ui/sonner";
 import { cn } from "@visita/ui/utils";
 import { fetchVenues, type VenuesPayload } from "@/lib/discovery/api";
-import { requestScan } from "@/lib/discovery/demand-client";
+import { demandKey, requestScan } from "@/lib/discovery/demand-client";
 import { activeFilterCount, activeFilterNames, applyFilters, EMPTY_FILTERS, filterOptions, type Filters } from "@/lib/discovery/filters";
 import { track } from "@/lib/analytics/track";
 import { sortVenues, withDistance } from "@/lib/discovery/sort";
@@ -175,6 +175,14 @@ export function MapExplorer({ mode, title, lede }: Props) {
   const cardVenue = useLatest(selectedVenue);
   const pinCard = usePresence(Boolean(selectedVenue && !desktop && !routeTo), 280);
   const anySelected = Boolean(selectedVenue || selectedOther);
+  // "I want to see inside" on an OpenStreetMap cafe's card (2026-12-09).
+  const osmDemand = selectedOther?.osm
+    ? {
+        demanded: demandedSlugs.includes(demandKey({ osmRef: selectedOther.id })),
+        pending: demandPending,
+        onDemand: () => void onDemand({ osmRef: selectedOther.id }),
+      }
+    : null;
   const wasSelected = useRef(false);
   useEffect(() => {
     if (routeTo) lastSearch.current = null;
@@ -196,9 +204,9 @@ export function MapExplorer({ mode, title, lede }: Props) {
     return () => observer.disconnect();
   }, [mode, selectedVenue?.slug, selectedOther?.id, routeTo]);
 
-  const onDemand = async (slug: string) => {
+  const onDemand = async (target: { slug: string } | { osmRef: string }) => {
     setDemandPending(true);
-    const outcome = await requestScan(slug);
+    const outcome = await requestScan(target);
     setDemandPending(false);
     if (outcome.ok) toast.success("Thanks. We'll ask this cafe about a scan.");
     else toast(outcome.message);
@@ -441,7 +449,7 @@ export function MapExplorer({ mode, title, lede }: Props) {
       }}
       onDemand={() => {
         track("demand_tap", selectedVenue.id);
-        void onDemand(selectedVenue.slug);
+        void onDemand({ slug: selectedVenue.slug });
       }}
       onOpenMenu={() => setMenuOpen(true)}
       demanded={demandedSlugs.includes(selectedVenue.slug)}
@@ -458,7 +466,7 @@ export function MapExplorer({ mode, title, lede }: Props) {
       aria-label="Cafe not on Visita yet"
       className={railMode ? "text-card-foreground" : "surface-raised scroll-soft pointer-events-auto max-h-full min-h-0 w-[var(--panel-w)] overflow-y-auto overscroll-contain rounded-card"}
     >
-      <OtherCafeCard key={selectedOther.id} cafe={selectedOther} distance={otherDistance} onClose={() => setSelectedOther(null)} onDirections={directionsToOther} onNotCafe={() => setSelectedOther(null)} variant="panel" />
+      <OtherCafeCard key={selectedOther.id} cafe={selectedOther} distance={otherDistance} onClose={() => setSelectedOther(null)} onDirections={directionsToOther} onNotCafe={() => setSelectedOther(null)} demand={osmDemand} variant="panel" />
     </aside>
   );
   const sidePanel = detailsPanel || otherPanel;
@@ -643,7 +651,7 @@ export function MapExplorer({ mode, title, lede }: Props) {
         {selectedOther && !desktop && !routeTo && (
           <div className="flex justify-center sm:justify-start">
             <div key={selectedOther.id} className="w-full max-w-md animate-in fade-in-0 slide-in-from-bottom-4 duration-400 ease-out-soft">
-              <OtherCafeCard key={selectedOther.id} cafe={selectedOther} distance={otherDistance} onClose={() => setSelectedOther(null)} onDirections={directionsToOther} onNotCafe={() => setSelectedOther(null)} variant="card" />
+              <OtherCafeCard key={selectedOther.id} cafe={selectedOther} distance={otherDistance} onClose={() => setSelectedOther(null)} onDirections={directionsToOther} onNotCafe={() => setSelectedOther(null)} demand={osmDemand} variant="card" />
             </div>
           </div>
         )}
@@ -668,7 +676,7 @@ export function MapExplorer({ mode, title, lede }: Props) {
                 }}
                 onDemand={() => {
                   track("demand_tap", cardVenue.id);
-                  void onDemand(cardVenue.slug);
+                  void onDemand({ slug: cardVenue.slug });
                 }}
                 demanded={demandedSlugs.includes(cardVenue.slug)}
                 demandPending={demandPending}
